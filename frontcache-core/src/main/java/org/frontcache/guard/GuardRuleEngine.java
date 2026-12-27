@@ -553,7 +553,7 @@ public class GuardRuleEngine {
 	 * commonly addressed by IP, which is exactly what an ip-access rule matches - a missing exemption
 	 * turns that rule into an outage.
 	 *
-	 * The URL patterns come from web.xml (frontcache-server and the e2e webapps both map the IO
+	 * The URL patterns come from web.xml (frontedge-server and the e2e webapps both map the IO
 	 * servlet at /frontcache-io).
 	 */
 	private void warnOnMissingExemptions()

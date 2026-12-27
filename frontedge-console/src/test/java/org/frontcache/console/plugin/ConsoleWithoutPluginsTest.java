@@ -36,7 +36,7 @@ import org.springframework.web.context.support.XmlWebApplicationContext;
 /**
  * Both Spring contexts of the console, built from the real XML exactly as web.xml builds them, with NO
  * plugin on the class path - the Community console, where a missing Pro jar is a non-event.
- * frontcache-pro-console's {@code ConsolePluginWiringTest} is the same two contexts with the Pro plugin.
+ * frontedge-pro-console's {@code ConsolePluginWiringTest} is the same two contexts with the Pro plugin.
  *
  * The plugin hooks must all be present and all be empty: no menu entry, script, stylesheet, notice or
  * stream contributor, and no license or warmer bean - the pages render them from these and nothing else.

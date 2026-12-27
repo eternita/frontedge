@@ -11,13 +11,13 @@
 # checksum step below is the whole point:
 #
 #   V=2.5.0
-#   BASE=https://repo.eternita.co/maven2/org/frontcache/frontcache-server/$V
-#   curl -fLO $BASE/frontcache-server-$V-installer.sh
-#   curl -fLO $BASE/frontcache-server-$V-installer.sh.sha256
+#   BASE=https://repo.eternita.co/maven2/org/frontcache/frontedge-server/$V
+#   curl -fLO $BASE/frontedge-server-$V-installer.sh
+#   curl -fLO $BASE/frontedge-server-$V-installer.sh.sha256
 #   # the published checksum may be a bare hash, so compare the hash field, not `shasum -c`:
-#   [ "$(shasum -a 256 frontcache-server-$V-installer.sh | cut -d' ' -f1)" \
-#     = "$(cut -d' ' -f1 < frontcache-server-$V-installer.sh.sha256)" ] && echo OK
-#   sudo bash frontcache-server-$V-installer.sh --version $V \
+#   [ "$(shasum -a 256 frontedge-server-$V-installer.sh | cut -d' ' -f1)" \
+#     = "$(cut -d' ' -f1 < frontedge-server-$V-installer.sh.sha256)" ] && echo OK
+#   sudo bash frontedge-server-$V-installer.sh --version $V \
 #        --origin-host origin.example.com
 #
 # It installs Frontcache and nothing else. Frontcache speaks plain HTTP and terminates no TLS,
@@ -36,7 +36,7 @@
 #                        hosts, or a release you staged yourself). Verified against
 #                        PATH.sha256 when that file exists.
 #   --console-archive P  the same, for the console bundle (see --with-console)
-#   --dir DIR            install root (default /opt). Creates DIR/frontcache-server-VER and
+#   --dir DIR            install root (default /opt). Creates DIR/frontedge-server-VER and
 #                        the DIR/frontcache symlink.
 #   --user USER          service account to create and run as (default frontcache)
 #   --port PORT          Frontcache HTTP port (default 9080)
@@ -60,6 +60,8 @@ CONSOLE_SERVICE_NAME="frontedge-console"
 # The console's name before 2.18.0: its archive, launcher, config file, link and service. A release before that is
 # still installed under it, and an install made under it is moved to the new one.
 LEGACY_CONSOLE="frontcache-console"
+# The server's name before 2.18.0: its archive and versioned directory. The link and the service never had it.
+LEGACY_SERVER="frontcache-server"
 
 # ---- defaults ----------------------------------------------------------------
 VERSION=""
@@ -169,7 +171,7 @@ if [ "$MODE" = "uninstall" ]; then
   # printed so removing them stays a conscious act.
   run rm -f "$INSTALL_DIR/frontcache" "$INSTALL_DIR/$CONSOLE_SERVICE_NAME" "$INSTALL_DIR/$LEGACY_CONSOLE"
   log "Services removed. Left in place on purpose:"
-  log "    $INSTALL_DIR/frontcache-server-*   (config, cache, logs)"
+  log "    $INSTALL_DIR/frontedge-server-*   $INSTALL_DIR/$LEGACY_SERVER-*   (config, cache, logs)"
   log "    $INSTALL_DIR/frontedge-console-*   $INSTALL_DIR/$LEGACY_CONSOLE-*"
   log "    the '$SERVICE_USER' user"
   log "Remove them yourself once you are sure you want the data gone."
@@ -205,17 +207,18 @@ fetch_stdout() {
 
 if [ -n "$ARCHIVE" ]; then
   [ -f "$ARCHIVE" ] || die "--archive not found: $ARCHIVE"
-  # frontcache-server-2.5.0.tar.gz -> 2.5.0
+  # frontedge-server-2.18.0.tar.gz -> 2.18.0; frontcache-server-2.5.0.tar.gz, the name before 2.18.0 -> 2.5.0
   if [ -z "$VERSION" ]; then
     # strip the extension, then a trailing platform classifier if the file is a runtime bundle
-    VERSION="$(basename "$ARCHIVE" | sed -n 's/^frontcache-server-\(.*\)\.tar\.gz$/\1/p')"
+    VERSION="$(basename "$ARCHIVE" | sed -n -e 's/^frontedge-server-\(.*\)\.tar\.gz$/\1/p' \
+               -e 's/^frontcache-server-\(.*\)\.tar\.gz$/\1/p')"
     VERSION="$(printf '%s' "$VERSION" | sed -E 's/-(linux|macos)-(x64|aarch64)$//')"
     [ -n "$VERSION" ] || die "cannot infer the version from $(basename "$ARCHIVE") - pass --version"
   fi
   log "Installing version $VERSION from the local archive $ARCHIVE"
 elif [ -z "$VERSION" ]; then
   log "Resolving the current release from the repository ..."
-  VERSION="$(fetch_stdout "$MAVEN_BASE/frontcache-server/maven-metadata.xml" \
+  VERSION="$(fetch_stdout "$MAVEN_BASE/frontedge-server/maven-metadata.xml" \
              | sed -n 's:.*<release>\(.*\)</release>.*:\1:p' | head -1)" || true
   [ -n "$VERSION" ] || die "could not resolve the current release - pass --version explicitly"
   log "Current release is $VERSION"
@@ -225,7 +228,15 @@ fi
 # --help documents the sed above: maven-metadata.xml is the repository's own record of the
 # current release, so the installer needs no baked-in version and never goes stale.
 
-TARGET_DIR="$INSTALL_DIR/frontcache-server-$VERSION"
+# The server's archive and directory are frontcache-server-* before 2.18.0. A local archive says which by its own name
+# (a Pro archive's version reads pro-<version>); anything else goes by the version.
+SERVER_MODULE="frontedge-server"
+case "$(basename "$ARCHIVE")" in
+  frontedge-server-*)  ;;
+  frontcache-server-*) SERVER_MODULE="$LEGACY_SERVER" ;;
+  *) [ "$(printf '%s\n' "${VERSION%%-*}" 2.18.0 | sort -V | head -1)" = 2.18.0 ] || SERVER_MODULE="$LEGACY_SERVER" ;;
+esac
+TARGET_DIR="$INSTALL_DIR/$SERVER_MODULE-$VERSION"
 LINK_DIR="$INSTALL_DIR/frontcache"
 CONSOLE_MODULE="frontedge-console"
 if [ "$(printf '%s\n' "${VERSION%%-*}" 2.18.0 | sort -V | head -1)" != 2.18.0 ]; then
@@ -353,7 +364,7 @@ stage_archive() {
   local local_copy=""
 
   case "$module" in
-    frontcache-server)  local_copy="$ARCHIVE" ;;
+    frontedge-server|"$LEGACY_SERVER") local_copy="$ARCHIVE" ;;
     frontedge-console|"$LEGACY_CONSOLE") local_copy="$CONSOLE_ARCHIVE" ;;
   esac
 
@@ -479,7 +490,7 @@ carry_over_conf() {
 }
 
 # ---- install the server ------------------------------------------------------
-SERVER_TGZ="$(stage_archive frontcache-server)"
+SERVER_TGZ="$(stage_archive "$SERVER_MODULE")"
 
 # Stop the service before touching a directory it is RUNNING FROM. This only applies to
 # re-installing the SAME version: a new version unpacks into its own directory, the old
@@ -665,8 +676,8 @@ cat <<REPORT
         # carries front-cache.api-key - that is expected, and is why this works as a
         # liveness check without an API key)
 $([ "$WITH_CONSOLE" = 1 ] && printf '      systemctl status %s        # console on http://127.0.0.1:7080/\n' "$CONSOLE_SERVICE_NAME")
-    Roll back to a previously installed version:
-      ln -sfn $INSTALL_DIR/frontcache-server-<older> $LINK_DIR && systemctl restart $SERVICE_NAME
+    Roll back to a previously installed version (frontedge-server-<version>, $LEGACY_SERVER-<version> before 2.18.0):
+      ln -sfn $INSTALL_DIR/<its directory> $LINK_DIR && systemctl restart $SERVICE_NAME
 
     Frontcache terminates no TLS. Put a front door on 80/443 in front of it and set
     front-cache.http-port / front-cache.https-port to the ports CLIENTS see - see

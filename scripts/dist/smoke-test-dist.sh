@@ -76,8 +76,8 @@ unpack() {
 
 # ---- server ------------------------------------------------------------------
 if [ "$WHAT" = "all" ] || [ "$WHAT" = "server" ]; then
-  unpack "$REPO_ROOT/frontcache-server/build/distributions/frontcache-server-$VERSION.zip"
-  HOME_DIR="$TMP/frontcache-server-$VERSION"
+  unpack "$REPO_ROOT/frontedge-server/build/distributions/frontedge-server-$VERSION.zip"
+  HOME_DIR="$TMP/frontedge-server-$VERSION"
 
   [ -x "$HOME_DIR/server/bin/frontcache" ] || fail "server/bin/frontcache is not executable in the archive"
   [ -x "$HOME_DIR/bin/frontcache" ]        || fail "bin/frontcache is not executable in the archive"
@@ -96,7 +96,7 @@ if [ "$WHAT" = "all" ] || [ "$WHAT" = "server" ]; then
   echo ">>> stopping the server"
   kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null || true
   SERVER_PID=""
-  echo "OK: frontcache-server-$VERSION.zip boots from a clean unpack"
+  echo "OK: frontedge-server-$VERSION.zip boots from a clean unpack"
 fi
 
 # ---- console -----------------------------------------------------------------

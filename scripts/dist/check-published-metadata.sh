@@ -20,7 +20,7 @@ set -uo pipefail
 EXPECT="${1:-}"
 BUCKET="s3://repo.eternita.co/maven2/org/frontcache"
 BASE="https://repo.eternita.co/maven2/org/frontcache"
-MODULES="frontedge-plugin-api frontcache-core frontcache-agent frontcache-server frontedge-console frontedge-mcp"
+MODULES="frontedge-plugin-api frontcache-core frontcache-agent frontedge-server frontedge-console frontedge-mcp"
 
 release_of() { grep -o '<release>[^<]*</release>' | sed 's/<[^>]*>//g'; }
 

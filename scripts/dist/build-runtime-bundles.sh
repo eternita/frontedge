@@ -9,7 +9,7 @@
 #   ./scripts/dist/build-runtime-bundles.sh --list-modules           # print the module set
 #
 # Output, per target, in each module's build/distributions:
-#   frontcache-server-<v>-linux-x64.tar.gz   (+ .zip, each with a .sha256)
+#   frontedge-server-<v>-linux-x64.tar.gz   (+ .zip, each with a .sha256)
 #
 # The archive is the phase-1 bundle plus a `runtime/` directory, with the SAME internal
 # directory name - so the installed layout is identical and the installer needs no special
@@ -130,7 +130,7 @@ verify_modules() {
   for j in "$REPO_ROOT"/frontedge-plugin-api/build/libs/frontedge-plugin-api-"$VERSION".jar \
            "$REPO_ROOT"/frontcache-core/build/libs/frontcache-core-"$VERSION".jar \
            "$REPO_ROOT"/frontcache-agent/build/libs/frontcache-agent-"$VERSION".jar \
-           "$REPO_ROOT"/frontcache-server/build/libs/frontcache-server-"$VERSION".jar \
+           "$REPO_ROOT"/frontedge-server/build/libs/frontedge-server-"$VERSION".jar \
            "$REPO_ROOT"/frontedge-console/build/libs/frontedge-console-"$VERSION".jar; do
     [ -f "$j" ] && jars="${jars:+$jars }$j"
   done
@@ -363,7 +363,7 @@ have curl || die "need curl"
 have zip  || die "need zip"
 
 MODULES=""
-[ "$ONLY" = "all" ] || [ "$ONLY" = "server" ]  && MODULES="frontcache-server"
+[ "$ONLY" = "all" ] || [ "$ONLY" = "server" ]  && MODULES="frontedge-server"
 [ "$ONLY" = "all" ] || [ "$ONLY" = "console" ] && MODULES="${MODULES:+$MODULES }frontedge-console"
 
 RUNTIME_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/fc-runtimes.XXXXXX")"

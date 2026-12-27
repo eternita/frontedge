@@ -27,7 +27,7 @@ import org.eclipse.jetty.server.ServerConnector;
  * Embedded Jetty 12 (Jakarta EE10) launcher for running the Frontcache console
  * locally. Deploys the webapp at context "/" unless told otherwise.
  * Kept self-contained in this module so the console does not depend on the
- * frontcache-server project.
+ * frontedge-server project.
  *
  * System properties:
  *   frontcache.jetty.port          - listen port (default 7080)

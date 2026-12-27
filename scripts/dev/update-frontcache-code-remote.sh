@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 #
 # Update the Frontcache Java code on a remote host: the ROOT.war web app AND the standalone
-# launcher classpath (server/lib — the Jetty/EE10 jars + frontcache-server jar that
+# launcher classpath (server/lib — the Jetty/EE10 jars + frontedge-server jar that
 # `java -cp "server/lib/*" org.frontcache.server.FrontcacheJettyServer` runs from).
 #
-# It rebuilds frontcache-server locally, ships ROOT.war + server/lib, hot-swaps them, and
+# It rebuilds frontedge-server locally, ships ROOT.war + server/lib, hot-swaps them, and
 # restarts the systemd service. Use it for code-only redeploys (a core bugfix, or a dependency
 # bump such as a new Jetty version) when the host is already provisioned and configured.
 #
 # It deploys into $REMOTE_BASE, default /opt/frontcache — the layout install-frontcache.sh
-# creates, where /opt/frontcache is a SYMLINK to /opt/frontcache-server-<version>:
+# creates, where /opt/frontcache is a SYMLINK to /opt/frontedge-server-<version>:
 #
-#   /opt/frontcache -> /opt/frontcache-server-2.9.0
+#   /opt/frontcache -> /opt/frontedge-server-2.9.0
 #     server/frontcache-base/webapps/ROOT.war  <- swapped
 #     server/lib/*.jar                         <- swapped (the launcher classpath)
 #     server/bin/frontcache                    <- the launcher systemd runs
@@ -20,12 +20,12 @@
 #
 # Writing through the symlink lands in the versioned directory, so THE DIRECTORY KEEPS THE
 # VERSION NAME IT WAS INSTALLED UNDER while the code inside it moves on: after this runs,
-# /opt/frontcache-server-2.9.0 holds 2.10.0 jars. That is the trade for a code-only swap, and
+# /opt/frontedge-server-2.9.0 holds 2.10.0 jars. That is the trade for a code-only swap, and
 # it is why the script prints the resolved path. An actual version cutover is
 # install-frontcache.sh, which unpacks a new directory and flips the symlink.
 #
-# The default used to be the dev layout this script's sibling creates (~/opt/frontcache-server
-# from deploy-build-remote.sh); reach it with REMOTE_BASE=/home/ubuntu/opt/frontcache-server.
+# The default used to be the dev layout this script's sibling creates (~/opt/frontedge-server
+# from deploy-build-remote.sh); reach it with REMOTE_BASE=/home/ubuntu/opt/frontedge-server.
 # The $REMOTE_DIR variable that named it is gone, and setting it is an error rather than a
 # silent deploy to the wrong tree.
 #
@@ -94,7 +94,7 @@
 #   REMOTE_HOST=ec2-123-456-789-123.compute-1.amazonaws.com ./update-frontcache-code-remote.sh --no-libs
 #
 #   # a host still on the dev layout (deploy-build-remote.sh):
-#   REMOTE_HOST=my-host REMOTE_BASE=/home/ubuntu/opt/frontcache-server ./update-frontcache-code-remote.sh
+#   REMOTE_HOST=my-host REMOTE_BASE=/home/ubuntu/opt/frontedge-server ./update-frontcache-code-remote.sh
 #
 set -euo pipefail
 
@@ -102,9 +102,9 @@ set -euo pipefail
 # REMOTE_HOST is an ssh alias/hostname resolved via ~/.ssh/config (User + IdentityFile there).
 REMOTE_HOST="${REMOTE_HOST:-ec2-123-456-789-123.compute-1.amazonaws.com}"
 # Installed base directory on the remote - an ABSOLUTE path. The default is the symlink
-# install-frontcache.sh maintains (/opt/frontcache -> /opt/frontcache-server-<version>);
+# install-frontcache.sh maintains (/opt/frontcache -> /opt/frontedge-server-<version>);
 # writing through it lands in the versioned directory, which is what the resolved path in the
-# output is for. For the dev layout, pass REMOTE_BASE=/home/<user>/opt/frontcache-server.
+# output is for. For the dev layout, pass REMOTE_BASE=/home/<user>/opt/frontedge-server.
 REMOTE_BASE="${REMOTE_BASE:-/opt/frontcache}"
 SERVICE_NAME="${SERVICE_NAME:-frontcache}"       # systemd unit name
 
@@ -112,7 +112,7 @@ SERVICE_NAME="${SERVICE_NAME:-frontcache}"       # systemd unit name
 # somewhere else entirely and restart a service still serving the old code from /opt. Refuse.
 if [ -n "${REMOTE_DIR:-}" ]; then
   echo "ERROR: REMOTE_DIR is retired - it was relative to the remote \$HOME. Use REMOTE_BASE," >&2
-  echo "       an absolute path (e.g. REMOTE_BASE=/home/ubuntu/$REMOTE_DIR/frontcache-server)." >&2
+  echo "       an absolute path (e.g. REMOTE_BASE=/home/ubuntu/$REMOTE_DIR/frontedge-server)." >&2
   exit 1
 fi
 
@@ -139,10 +139,10 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-# local frontcache-server dir + the artifacts the build produces
+# local frontedge-server dir + the artifacts the build produces
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"   # this script lives in scripts/dev
-LOCAL_SERVER_DIR="$REPO_ROOT/frontcache-server"
+LOCAL_SERVER_DIR="$REPO_ROOT/frontedge-server"
 ROOT_WAR="$LOCAL_SERVER_DIR/server/frontcache-base/webapps/ROOT.war"  # from build.finalizedBy(copyWar)
 LOCAL_LIB_DIR="$LOCAL_SERVER_DIR/server/lib"                          # from build.finalizedBy(copyServerLibs)
 
@@ -169,8 +169,8 @@ SSH_OPTS=(-o StrictHostKeyChecking=accept-new)
 # build.finalizedBy(copyWar) places the war at $ROOT_WAR; copyServerLibs (a Sync task)
 # refreshes $LOCAL_LIB_DIR. Build before touching the remote so a compile/test failure
 # aborts the deploy without stopping the live service.
-echo ">>> Building frontcache-server (./gradlew :frontcache-server:build) ..."
-( cd "$REPO_ROOT" && ./gradlew :frontcache-server:build )
+echo ">>> Building frontedge-server (./gradlew :frontedge-server:build) ..."
+( cd "$REPO_ROOT" && ./gradlew :frontedge-server:build )
 
 if [ ! -f "$ROOT_WAR" ]; then
   echo "ERROR: build did not produce $ROOT_WAR" >&2
@@ -293,7 +293,7 @@ ssh "${SSH_OPTS[@]}" "$SSH_TARGET" "
     exit 1
   fi
 
-  # /opt/frontcache is a symlink to /opt/frontcache-server-<version>, so say where this lands -
+  # /opt/frontcache is a symlink to /opt/frontedge-server-<version>, so say where this lands -
   # the directory keeps the version it was INSTALLED under, whatever the code in it now is.
   BASE_REAL=\$(readlink -f \"\$SERVER_DIR\")
   [ \"\$BASE_REAL\" = \"\$SERVER_DIR\" ] || echo \"   base: \$SERVER_DIR -> \$BASE_REAL\"

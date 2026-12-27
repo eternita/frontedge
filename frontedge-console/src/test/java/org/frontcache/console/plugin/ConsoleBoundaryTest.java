@@ -37,7 +37,7 @@ import org.junit.Test;
 
 /**
  * The console's half of the boundary between the Apache-2.0 core and Pro - frontcache-core's
- * {@code CoreBoundaryTest} is the node's. The Pro console plugin is frontcache-pro-console, which compiles
+ * {@code CoreBoundaryTest} is the node's. The Pro console plugin is frontedge-pro-console, which compiles
  * against this module and never the other way round. What the compiler cannot see is what this test is for:
  * a Pro class, view, script or services file put back into this module (the plugin shares the console's
  * package names, so it compiles), and a core JSP, script or stylesheet naming a Pro screen - that is text,
@@ -52,7 +52,7 @@ public class ConsoleBoundaryTest {
 	private static final Path WEB = Paths.get("src/main/webapp/WEB-INF");
 
 	/** The Pro console plugin's sources, beside this module in the private repository. */
-	private static final Path PRO_JAVA = Paths.get("../frontcache-pro-console/src/main/java");
+	private static final Path PRO_JAVA = Paths.get("../frontedge-pro-console/src/main/java");
 
 	/** Console classes that move to the Pro console plugin. */
 	private static final Set<String> PRO_CONSOLE_CLASSES = Set.of(
@@ -85,7 +85,7 @@ public class ConsoleBoundaryTest {
 			"licenseSummary", "cache-warmer", "fc-warmer", "fc-dashboard-cluster", "ClusterRates",
 			"href=\"license\"", "warmerControl");
 
-	/** Every one of them moved to frontcache-pro-console; one that is back is Pro code in the core. */
+	/** Every one of them moved to frontedge-pro-console; one that is back is Pro code in the core. */
 	@Test
 	public void noProClassViewOrScriptIsInTheCore() throws IOException {
 
@@ -99,7 +99,7 @@ public class ConsoleBoundaryTest {
 		if (Files.exists(Paths.get("src/main/resources/META-INF/services/" + ConsolePlugin.class.getName())))
 			back.add("META-INF/services/" + ConsolePlugin.class.getName());
 
-		assertTrue("Pro console code in frontedge-console - it belongs in frontcache-pro-console:\n  "
+		assertTrue("Pro console code in frontedge-console - it belongs in frontedge-pro-console:\n  "
 				+ String.join("\n  ", back), back.isEmpty());
 	}
 

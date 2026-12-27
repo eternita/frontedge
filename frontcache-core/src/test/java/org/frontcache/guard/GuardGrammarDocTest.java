@@ -69,7 +69,7 @@ public class GuardGrammarDocTest {
 	private static final File PAGE = new File("../docs/guard-grammar.md");
 	private static final File GUIDE = new File("../docs/guard-getting-started.md");
 	private static final File NOTES = new File("../docs/release-notes");
-	private static final File SHIPPED_BOTS = new File("../frontcache-server/FRONTCACHE_HOME/conf/bots.conf");
+	private static final File SHIPPED_BOTS = new File("../frontedge-server/FRONTCACHE_HOME/conf/bots.conf");
 	private static final File FACTORY = new File("src/main/java/org/frontcache/guard/GuardPredicateFactory.java");
 	private static final File RATE_SPEC = new File("src/main/java/org/frontcache/guard/ratelimit/RateLimitSpec.java");
 	private static final File RULE_PARSER = new File("src/main/java/org/frontcache/guard/GuardRuleParser.java");

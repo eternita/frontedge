@@ -377,7 +377,7 @@ project(':frontcache-core') {
 		destinationDirectory = layout.buildDirectory.dir('distributions')
 
 		into('FRONTCACHE_HOME') {
-			from(rootProject.file('frontcache-server/FRONTCACHE_HOME')) {
+			from(rootProject.file('frontedge-server/FRONTCACHE_HOME')) {
 				include 'conf/**', 'fallbacks/**', 'cache/**'
 				// the standalone properties template, this node's identity, and the stale
 				// pre-2.0 ReadMe are all replaced or dropped below
@@ -466,7 +466,7 @@ project(':frontcache-core') {
             .withPropertyName('publicDocs')
             .withPathSensitivity(PathSensitivity.RELATIVE)
         inputs.files(rootProject.file('llms.txt'), rootProject.file('CLAUDE.md'),
-                rootProject.file('frontcache-server/FRONTCACHE_HOME/conf/bots.conf'))
+                rootProject.file('frontedge-server/FRONTCACHE_HOME/conf/bots.conf'))
             .withPropertyName('agentIndex')
             .withPathSensitivity(PathSensitivity.RELATIVE)
         // the operator skill, which DocsForAgentsTest holds to the actions and the parsers
@@ -576,7 +576,7 @@ project(':frontedge-mcp') {
 }
 
 
-project(':frontcache-server') {
+project(':frontedge-server') {
 	apply plugin: 'war'
 
 	dependencies {
@@ -615,7 +615,7 @@ project(':frontcache-server') {
 	build.finalizedBy(copyServerLibs)
 
 	// ---- binary distribution -------------------------------------------------
-	// `./gradlew :frontcache-server:distZip` (or distTar) assembles a self-contained
+	// `./gradlew :frontedge-server:distZip` (or distTar) assembles a self-contained
 	// bundle under build/distributions: the launcher, its Jetty 12 EE10 classpath, the
 	// war and a config skeleton. This is the base artifact of every delivery channel -
 	// the Docker image and the VM installer unpack THIS rather than re-running Gradle.
@@ -628,7 +628,7 @@ project(':frontcache-server') {
 
 	distributions {
 		main {
-			distributionBaseName = 'frontcache-server'
+			distributionBaseName = 'frontedge-server'
 			contents {
 				// macOS sidecars: Jetty globs *.ini and dies trying to parse a ._ file as UTF-8
 				exclude '**/.DS_Store', '**/._*'
@@ -734,7 +734,7 @@ project(':frontedge-console') {
 	// process on :7080, not something the standalone server can host: the
 	// FrontcacheJettyServer launcher deploys exactly one webapp at context '/'.
 	//
-	// Layout is flatter than frontcache-server (no legacy server/ nesting):
+	// Layout is flatter than frontedge-server (no legacy server/ nesting):
 	//   bin/frontedge-console  lib/*.jar  webapps/ROOT.war  conf/  logs/
 	// The war carries Spring + frontcache-core in WEB-INF/lib; lib/ holds only the
 	// Jetty 12 EE10 launcher classpath plus this module's jar (ConsoleJettyServer).
@@ -827,9 +827,9 @@ project(':frontedge-console') {
 // ---- distribution bundles: checksums, verification, publishing ----------------
 // The three runnable modules ship as downloadable archives (see docs/downloads.md). They are published
 // to the same public-read S3 Maven repo as the jars, so no extra hosting is needed:
-//   https://repo.eternita.co/maven2/org/frontcache/frontcache-server/<v>/frontcache-server-<v>.zip
+//   https://repo.eternita.co/maven2/org/frontcache/frontedge-server/<v>/frontedge-server-<v>.zip
 // Release step:  ./gradlew dist && ./gradlew publish
-configure([project(':frontcache-server'), project(':frontedge-console'), project(':frontedge-mcp')]) {
+configure([project(':frontedge-server'), project(':frontedge-console'), project(':frontedge-mcp')]) {
 	apply plugin: 'maven-publish'
 
 	def zipFile = tasks.named('distZip', Zip).flatMap { it.archiveFile }
@@ -841,7 +841,7 @@ configure([project(':frontcache-server'), project(':frontedge-console'), project
 	// leftovers. Runs on every distZip so a broken bundle can't reach a release. A real
 	// boot test needs a JDK 25 runtime and a free port, so that lives in
 	// scripts/dist/smoke-test-dist.sh and is driven from the release checklist.
-	def isServer = project.name == 'frontcache-server'
+	def isServer = project.name == 'frontedge-server'
 	def isMcp = project.name == 'frontedge-mcp'   // no webapp and no Jetty: a program with its libraries in lib/
 	def libPrefix = isServer ? 'server/lib/' : 'lib/'
 	def requiredEntries = isServer
@@ -885,7 +885,7 @@ configure([project(':frontcache-server'), project(':frontedge-console'), project
 	def proPatterns = [~/^org\/frontcache\/pro\//, ~/^org\/frontcache\/console\/pro\//,
 			~/^org\/frontcache\/license\/(?!BuildInfo[.$])/, ~/^org\/frontcache\/warmer\/(?!WarmRequest[.$])/,
 			~/^META-INF\/services\/org\.frontcache\.(module\.FrontcacheModule|console\.plugin\.ConsolePlugin)$/,
-			~/(^|\/)frontcache-pro[^\/]*\.jar$/,
+			~/(^|\/)front(cache|edge)-pro[^\/]*\.jar$/,
 			// the Pro console plugin's views and scripts, as a war or a plugin jar would carry them
 			~/(^|\/)WEB-INF\/views\/(license|cache_warmer)\.jsp$/, ~/(^|\/)(js\/fc-warmer|js\/fc-dashboard-cluster|css\/fc-warmer)\.(js|css)$/]
 
@@ -991,11 +991,11 @@ configure([project(':frontcache-server'), project(':frontedge-console'), project
 	// a customer needs exactly one place to look. They are checked-in scripts rather than build
 	// output, so they are published as classified artifacts with their own checksums.
 	//
-	//   frontcache-server-<v>-installer.sh        scripts/dist/install-frontcache.sh
-	//   frontcache-server-<v>-compose.yml         the compose project
-	//   frontcache-server-<v>-env.example         its .env template
+	//   frontedge-server-<v>-installer.sh        scripts/dist/install-frontcache.sh
+	//   frontedge-server-<v>-compose.yml         the compose project
+	//   frontedge-server-<v>-env.example         its .env template
 	//
-	// There used to be a fourth, frontcache-server-<v>-nginx-site.sh, which the installer fetched for
+	// There used to be a fourth, frontedge-server-<v>-nginx-site.sh, which the installer fetched for
 	// --with-nginx. The nginx front door moved to the eternita/edge-examples repo (front-door/). Already-published
 	// versions of that artifact stay where they are; older installers keep resolving them.
 	def releaseAssets = isServer ? [
@@ -1107,7 +1107,7 @@ configure([project(':frontcache-server'), project(':frontedge-console'), project
 				artifact(tarSha) { extension = 'tar.gz.sha256'; builtBy distChecksums }
 
 				// classifier = the platform, so the coordinates read
-				// org.frontcache:frontcache-server:<v>:linux-x64@tar.gz
+				// org.frontcache:frontedge-server:<v>:linux-x64@tar.gz
 				if (wantRuntimeBundles) {
 					runtimeTargets.each { t ->
 						['tar.gz', 'zip'].each { ext ->
@@ -1139,7 +1139,7 @@ configure([project(':frontcache-server'), project(':frontedge-console'), project
 				else pom {
 					packaging = 'zip'
 					name = "${project.group}:${project.name}"
-					description = project.name == 'frontcache-server'
+					description = project.name == 'frontedge-server'
 						? 'Frontcache standalone server - reverse-proxy page fragment cache (binary distribution)'
 						: 'Frontcache console - realtime stats and cache management UI (binary distribution)'
 					url = 'https://github.com/eternita/frontedge'
@@ -1169,8 +1169,8 @@ tasks.register('dist') {
 	group = 'distribution'
 	description = 'Build the server, console and MCP server distribution archives and their checksums'
 	dependsOn ':frontcache-core:frontcacheHomeZip',
-	          ':frontcache-server:distZip', ':frontcache-server:distTar', ':frontcache-server:distChecksums',
-	          ':frontcache-server:assetChecksums',
+	          ':frontedge-server:distZip', ':frontedge-server:distTar', ':frontedge-server:distChecksums',
+	          ':frontedge-server:assetChecksums',
 	          ':frontedge-console:distZip', ':frontedge-console:distTar', ':frontedge-console:distChecksums',
 	          ':frontedge-mcp:distZip', ':frontedge-mcp:distTar', ':frontedge-mcp:distChecksums'
 }

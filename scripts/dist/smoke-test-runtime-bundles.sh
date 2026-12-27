@@ -43,7 +43,7 @@ if [ "${1:-}" = "--_inner" ]; then
   [ -d "$root" ] || { echo "INNER-FAIL: archive did not expand to $module-$VERSION"; exit 1; }
   [ -x "$root/runtime/bin/java" ] || { echo "INNER-FAIL: no executable runtime/bin/java in the bundle"; exit 1; }
 
-  if [ "$module" = "frontcache-server" ]; then
+  if [ "$module" = "frontedge-server" ]; then
     launcher="$root/bin/frontcache"; portvar="FRONTCACHE_HTTP_PORT"
   else
     launcher="$root/bin/frontedge-console"; portvar="FRONTCACHE_CONSOLE_PORT"
@@ -119,7 +119,7 @@ if [ "${1:-}" = "--_inner" ]; then
   # So ask the node for its own stats and require a real number. The api-key is the one the bundled
   # conf ships; a 401/"NOT_AUTHORIZED" means that default changed and this check stopped testing
   # anything, which is a failure rather than a pass - same reasoning as the 401 branch above.
-  if [ "$module" = "frontcache-server" ]; then
+  if [ "$module" = "frontedge-server" ]; then
     # RETRIED, not asserted once: the bean returns a negative value until it has two samples of its
     # own, so a single reading taken the instant the node finished starting is legitimately -1 on a
     # perfectly good runtime. A broken one never produces anything else, which is what separates
@@ -183,14 +183,14 @@ while [ $# -gt 0 ]; do
 done
 
 MODULES=""
-[ "$ONLY" = "all" ] || [ "$ONLY" = "server" ]  && MODULES="frontcache-server"
+[ "$ONLY" = "all" ] || [ "$ONLY" = "server" ]  && MODULES="frontedge-server"
 [ "$ONLY" = "all" ] || [ "$ONLY" = "console" ] && MODULES="${MODULES:+$MODULES }frontedge-console"
 
 # Default to whatever has actually been built, so this never fails on a target you did not ask
 # build-runtime-bundles.sh for.
 if [ -z "$TARGETS" ]; then
-  TARGETS="$(ls "$REPO_ROOT"/frontcache-server/build/distributions/frontcache-server-"$VERSION"-*.tar.gz 2>/dev/null \
-             | sed "s|.*/frontcache-server-$VERSION-||; s|\.tar\.gz$||" | sort -u | tr '\n' ' ')"
+  TARGETS="$(ls "$REPO_ROOT"/frontedge-server/build/distributions/frontedge-server-"$VERSION"-*.tar.gz 2>/dev/null \
+             | sed "s|.*/frontedge-server-$VERSION-||; s|\.tar\.gz$||" | sort -u | tr '\n' ' ')"
   [ -n "$TARGETS" ] || die "no runtime bundles found - run ./scripts/dist/build-runtime-bundles.sh first"
   log "Testing the targets that are built: $TARGETS"
 fi

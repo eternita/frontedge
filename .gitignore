@@ -16,8 +16,8 @@
 /distribution/
 /**/target/
 /**/build/
-/frontcache-server/server/frontcache-base/webapps/
-/frontcache-server/server/lib/
+/frontedge-server/server/frontcache-base/webapps/
+/frontedge-server/server/lib/
 /frontedge-tests/FRONTCACHE_HOME_FILTER/cache/
 /frontedge-tests/FRONTCACHE_HOME_FILTER/logs/
 /frontedge-tests/FRONTCACHE_HOME_STANDALONE/cache/
@@ -53,7 +53,7 @@
 # Runtime state a node or console with the (separately distributed) Pro modules writes - its instance id
 # and usage log under FRONTCACHE_HOME/usage. A Community build writes none of it, but a Pro end-to-end run
 # uses these very homes. Never checked in - an instance id in git would be cloned into every checkout.
-/frontcache-server/FRONTCACHE_HOME/usage/
+/frontedge-server/FRONTCACHE_HOME/usage/
 /frontedge-tests/FRONTCACHE_HOME_FILTER/usage/
 /frontedge-tests/FRONTCACHE_HOME_STANDALONE/usage/
 /frontcache-core/src/test/resources/fallback-home/usage/

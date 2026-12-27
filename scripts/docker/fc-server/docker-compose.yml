@@ -17,7 +17,7 @@ name: frontcache
 
 services:
   fc-server:
-    image: "${FC_IMAGE_SERVER:-pavlikovskiy/frontcache-server}:${FC_VERSION:-local}"
+    image: "${FC_IMAGE_SERVER:-pavlikovskiy/frontedge-server}:${FC_VERSION:-local}"
     container_name: fc-server
     restart: unless-stopped
     ports:
@@ -34,10 +34,10 @@ services:
       # mount instead, which is the production recommendation (inspectable, and it can live
       # in your own config repo). Either way the entrypoint seeds only MISSING files, so an
       # image upgrade adds new config without touching what you have edited.
-      - "${FC_CONF_DIR:-fc-conf}:/opt/frontcache-server/FRONTCACHE_HOME/conf"
+      - "${FC_CONF_DIR:-fc-conf}:/opt/frontedge-server/FRONTCACHE_HOME/conf"
       # the L2 Lucene index: pure cache, safe to drop at any time
-      - fc-cache:/opt/frontcache-server/FRONTCACHE_HOME/cache
-      - fc-logs:/opt/frontcache-server/FRONTCACHE_HOME/logs
+      - fc-cache:/opt/frontedge-server/FRONTCACHE_HOME/cache
+      - fc-logs:/opt/frontedge-server/FRONTCACHE_HOME/logs
 
   fc-console:
     # opt-in: `docker compose --profile console up -d`

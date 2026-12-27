@@ -15,7 +15,7 @@
 #   ./build-push-images.sh 2.5.0 --push --dry-run   # print the buildx commands and stop
 #
 # Images built (namespace from NS=, or override a name outright):
-#   $NS/frontcache-server:<tag>         Frontcache, plain HTTP on 9080
+#   $NS/frontedge-server:<tag>         Frontcache, plain HTTP on 9080
 #   $NS/frontedge-console:<tag>         console, 7080 (also tagged $NS/frontcache-console, its name before 2.18.0)
 #   $NS/frontedge-mcp:<tag>             the MCP server, on stdin and stdout - no port
 #
@@ -28,7 +28,7 @@
 # Env knobs:
 #   NS              registry namespace (default pavlikovskiy; for the planned move to eternita a
 #                   dual-push is just two runs with different NS)
-#   IMAGE_SERVER    full server image name, overriding $NS/frontcache-server
+#   IMAGE_SERVER    full server image name, overriding $NS/frontedge-server
 #   IMAGE_CONSOLE   console image name, overriding $NS/frontedge-console
 #   IMAGE_CONSOLE_LEGACY
 #                   its name before 2.18.0, which the same image is tagged with too (default
@@ -48,7 +48,9 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 # ---- configuration -----------------------------------------------------------
 NS="${NS:-pavlikovskiy}"
-IMAGE_SERVER="${IMAGE_SERVER:-$NS/frontcache-server}"
+IMAGE_SERVER="${IMAGE_SERVER:-$NS/frontedge-server}"
+# The server image's name before 2.18.0, as IMAGE_CONSOLE_LEGACY below.
+IMAGE_SERVER_LEGACY="${IMAGE_SERVER_LEGACY-$NS/frontcache-server}"
 IMAGE_CONSOLE="${IMAGE_CONSOLE:-$NS/frontedge-console}"
 # The console image's name before 2.18.0: the same image under both, so an existing compose file still finds the release.
 # Empty for the new name only.
@@ -102,7 +104,7 @@ extra_tags() {
 }
 
 # ---- 1. the archives ---------------------------------------------------------
-SERVER_TGZ="$REPO_ROOT/frontcache-server/build/distributions/frontcache-server-$FC_VERSION.tar.gz"
+SERVER_TGZ="$REPO_ROOT/frontedge-server/build/distributions/frontedge-server-$FC_VERSION.tar.gz"
 CONSOLE_TGZ="$REPO_ROOT/frontedge-console/build/distributions/frontedge-console-$FC_VERSION.tar.gz"
 MCP_TGZ="$REPO_ROOT/frontedge-mcp/build/distributions/frontedge-mcp-$FC_VERSION.tar.gz"
 
@@ -168,8 +170,8 @@ build_image() {
 }
 
 if wanted server; then
-  build_image server "$SCRIPT_DIR/fc-server" "$SERVER_TGZ" frontcache-server.tar.gz \
-    "$IMAGE_SERVER" "$TAG" "$(extra_tags "$TAG")"
+  build_image server "$SCRIPT_DIR/fc-server" "$SERVER_TGZ" frontedge-server.tar.gz \
+    "$IMAGE_SERVER" "$TAG" "$(extra_tags "$TAG")" "" "$IMAGE_SERVER_LEGACY"
 fi
 
 if wanted console; then

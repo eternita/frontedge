@@ -50,7 +50,7 @@ import org.junit.Test;
  * <li>metrics export, which stays in the core, still serves - with no Pro series in it.</li>
  * </ul>
  *
- * frontcache-pro-tests runs the same topology with the Pro jars, where every one of these is the other way.
+ * frontedge-pro-tests runs the same topology with the Pro jars, where every one of these is the other way.
  */
 public class CommunityEditionTests extends TestsBase {
 

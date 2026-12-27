@@ -28,7 +28,7 @@ This skill is a set of files - read the one a step needs, when it needs it:
   journal and a counter are per node.
 - **The API key**, as `$FRONTCACHE_API_KEY` in the environment you run commands in - never pasted into the
   conversation, never written to a file, never printed (rule 7).
-- **The logs**, when a playbook needs them: on each node under `FRONTCACHE_HOME/logs/` (`/opt/frontcache-server/FRONTCACHE_HOME/logs`
+- **The logs**, when a playbook needs them: on each node under `FRONTCACHE_HOME/logs/` (`/opt/frontedge-server/FRONTCACHE_HOME/logs`
   in the container image) - by ssh, or a copy the person pulled. Logs are per node; so are the counts in them.
 
 ## Calling a node

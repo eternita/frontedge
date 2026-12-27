@@ -14,7 +14,7 @@ under the Frontcache Pro License Agreement.
 Third-party material in the Frontcache source tree
 --------------------------------------------------------------------------------
 
-frontcache-server/bin/frontcache (bin/frontcache in the server distribution)
+frontedge-server/bin/frontcache (bin/frontcache in the server distribution)
     is derived from an Apache Tomcat launcher script and keeps its header.
     Apache Tomcat
     Copyright The Apache Software Foundation

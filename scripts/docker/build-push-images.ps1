@@ -33,7 +33,9 @@ $RepoRoot  = (Resolve-Path (Join-Path $ScriptDir '..\..')).Path
 
 # ---- configuration -----------------------------------------------------------
 $Ns           = if ($env:NS)            { $env:NS }            else { 'pavlikovskiy' }
-$ImageServer  = if ($env:IMAGE_SERVER)  { $env:IMAGE_SERVER }  else { "$Ns/frontcache-server" }
+$ImageServer  = if ($env:IMAGE_SERVER)  { $env:IMAGE_SERVER }  else { "$Ns/frontedge-server" }
+# the server image's name before 2.18.0: the same image under both
+$ImageServerLegacy = if ($null -ne $env:IMAGE_SERVER_LEGACY) { $env:IMAGE_SERVER_LEGACY } else { "$Ns/frontcache-server" }
 $ImageConsole = if ($env:IMAGE_CONSOLE) { $env:IMAGE_CONSOLE } else { "$Ns/frontedge-console" }
 # the console image's name before 2.18.0: the same image under both
 $ImageConsoleLegacy = if ($null -ne $env:IMAGE_CONSOLE_LEGACY) { $env:IMAGE_CONSOLE_LEGACY } else { "$Ns/frontcache-console" }
@@ -61,7 +63,7 @@ function Get-ExtraTags([string]$t, [string]$suffix = '') {
 }
 
 # ---- 1. the archives ---------------------------------------------------------
-$ServerTgz  = Join-Path $RepoRoot "frontcache-server\build\distributions\frontcache-server-$FcVersion.tar.gz"
+$ServerTgz  = Join-Path $RepoRoot "frontedge-server\build\distributions\frontedge-server-$FcVersion.tar.gz"
 $ConsoleTgz = Join-Path $RepoRoot "frontedge-console\build\distributions\frontedge-console-$FcVersion.tar.gz"
 $McpTgz     = Join-Path $RepoRoot "frontedge-mcp\build\distributions\frontedge-mcp-$FcVersion.tar.gz"
 
@@ -135,8 +137,8 @@ function Build-Image {
 try {
     if ($Only -eq 'all' -or $Only -eq 'server') {
         Build-Image -Name 'server' -SrcDir (Join-Path $ScriptDir 'fc-server') `
-            -Tarball $ServerTgz -Archive 'frontcache-server.tar.gz' `
-            -Image $ImageServer -ImageTag $Tag -Extras (Get-ExtraTags $Tag)
+            -Tarball $ServerTgz -Archive 'frontedge-server.tar.gz' `
+            -Image $ImageServer -ImageTag $Tag -Extras (Get-ExtraTags $Tag) -Second $ImageServerLegacy
     }
     if ($Only -eq 'all' -or $Only -eq 'console') {
         Build-Image -Name 'console' -SrcDir (Join-Path $ScriptDir 'fc-console') `

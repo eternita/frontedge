@@ -204,7 +204,7 @@ public class FcMetricsExportTest {
 
 	/**
 	 * No module, no module series. The license and cache-warmer series are the Pro module's (bound through
-	 * {@code FrontcacheModule.bindMeters}) and frontcache-pro's {@code ProMetersTest} asserts them; this
+	 * {@code FrontcacheModule.bindMeters}) and frontedge-pro's {@code ProMetersTest} asserts them; this
 	 * module's test class path has no Pro jar, which is a Community node.
 	 */
 	@Test

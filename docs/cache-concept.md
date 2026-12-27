@@ -160,7 +160,7 @@ The embedded-Jetty launcher defaults:
 
 | Component | HTTP | HTTPS |
 |-----------|------|-------|
-| Standalone server (`frontcache-server`) | 9080 | 9443 |
+| Standalone server (`frontedge-server`) | 9080 | 9443 |
 | Console UI (`frontedge-console`) | 7080 | 7443 |
 
 > **The recurring trap:** `front-cache.http-port` / `front-cache.https-port` are the

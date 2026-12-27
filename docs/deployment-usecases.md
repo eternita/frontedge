@@ -99,7 +99,7 @@ a configured origin.
 
 ### 2.2 How-to steps
 
-1. **Get the standalone server.** Download and unpack the `frontcache-server` archive and run
+1. **Get the standalone server.** Download and unpack the `frontedge-server` archive and run
    `./bin/frontcache` — channel B of the [install guide](install-guide.md), or channel D there
    for the container image. It listens on **:9080** (HTTP) / **:9443** (HTTPS).
 

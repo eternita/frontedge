@@ -24,7 +24,7 @@ while [ -h "$SCRIPT" ]; do
 done
 BIN_DIR="$(cd -P "$(dirname "$SCRIPT")" && pwd)"      # .../server/bin
 SERVER_DIR="$(cd "$BIN_DIR/.." && pwd)"              # .../server
-BASE_DIR="$(cd "$SERVER_DIR/.." && pwd)"             # .../frontcache-server
+BASE_DIR="$(cd "$SERVER_DIR/.." && pwd)"             # .../frontedge-server
 
 # ---- layout ------------------------------------------------------------------
 LIB_DIR="$SERVER_DIR/lib"
@@ -49,11 +49,11 @@ fi
 
 # ---- sanity checks -----------------------------------------------------------
 if [ ! -d "$LIB_DIR" ] || [ -z "$(ls -A "$LIB_DIR" 2>/dev/null)" ]; then
-  echo >&2 "ERROR: $LIB_DIR is missing/empty. Run './gradlew :frontcache-server:build' to assemble it."
+  echo >&2 "ERROR: $LIB_DIR is missing/empty. Run './gradlew :frontedge-server:build' to assemble it."
   exit 1
 fi
 if [ ! -f "$WEBAPP" ]; then
-  echo >&2 "ERROR: war not found: $WEBAPP. Run './gradlew :frontcache-server:build'."
+  echo >&2 "ERROR: war not found: $WEBAPP. Run './gradlew :frontedge-server:build'."
   exit 1
 fi
 

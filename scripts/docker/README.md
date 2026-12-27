@@ -109,7 +109,7 @@ Three images are produced:
 
 | Image | Contents | Ports |
 | --- | --- | --- |
-| `pavlikovskiy/frontcache-server:<tag>` | Frontcache | 9080 |
+| `pavlikovskiy/frontedge-server:<tag>` | Frontcache | 9080 |
 | `pavlikovskiy/frontedge-console:<tag>` | console | 7080 |
 | `pavlikovskiy/frontedge-mcp:<tag>` | MCP server | none |
 
@@ -132,9 +132,9 @@ is just two runs with different `NS`.
 docker run -d --name fc-server --restart unless-stopped \
   -p 9080:9080 \
   -e ORIGIN_HOST=origin.example.com \
-  -v /srv/frontcache/conf:/opt/frontcache-server/FRONTCACHE_HOME/conf \
-  -v fc-cache:/opt/frontcache-server/FRONTCACHE_HOME/cache \
-  pavlikovskiy/frontcache-server:2.5.0
+  -v /srv/frontcache/conf:/opt/frontedge-server/FRONTCACHE_HOME/conf \
+  -v fc-cache:/opt/frontedge-server/FRONTCACHE_HOME/cache \
+  pavlikovskiy/frontedge-server:2.18.0
 ```
 
 The image carries a `HEALTHCHECK` that GETs `/frontcache-io?action=get-cache-state` locally.

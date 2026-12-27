@@ -69,8 +69,8 @@ directory and indexes into `frontcache-YYYY.MM.dd`, `frontcache-errors-YYYY.MM.d
 It finds the remote log directory itself, probing (in order)
 `/opt/frontcache/FRONTCACHE_HOME/logs` — where the installer script of
 [the install guide](../docs/install-guide.md) puts it —
-`~/opt/frontcache-server/FRONTCACHE_HOME/logs`, and
-`/opt/frontcache-server/FRONTCACHE_HOME/logs`. Set `REMOTE_LOG_DIR` to pin it instead; a host
+`~/opt/frontedge-server/FRONTCACHE_HOME/logs`,
+`/opt/frontedge-server/FRONTCACHE_HOME/logs`, and the same two under `frontcache-server`, the name before 2.18.0. Set `REMOTE_LOG_DIR` to pin it instead; a host
 that then does not have that directory is an error rather than a fallback.
 
 Re-run `pull-logs.sh` whenever you want fresher data; Logstash remembers how far it read into

@@ -15,7 +15,7 @@
 #
 # - installs openjdk-25
 # - creates ~/opt on the remote server
-# - copies the local frontcache-server directory there
+# - copies the local frontedge-server directory there
 # - runs Frontcache as a systemd service on 9080 (HTTP; embedded Jetty 12 is HTTP-only)
 #
 # It does NOT configure a front door. nginx on 80/443 is configured once per host, not once
@@ -47,10 +47,10 @@ SERVICE_NAME="frontcache"
 ORIGIN_HOST="${ORIGIN_HOST:-direct.example.com}"      # backend, for the front-door hint below
 FRONTCACHE_HTTP_PORT="${FRONTCACHE_HTTP_PORT:-9080}"  # local Frontcache HTTP port (Jetty 12 launcher is HTTP-only)
 
-# local frontcache-server directory to copy
+# local frontedge-server directory to copy
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"   # this script lives in scripts/dev
-LOCAL_SERVER_DIR="$REPO_ROOT/frontcache-server"
+LOCAL_SERVER_DIR="$REPO_ROOT/frontedge-server"
 # ------------------------------------------------------------------------------
 
 # ---- args
@@ -70,7 +70,7 @@ SSH_TARGET="$REMOTE_HOST"
 SSH_OPTS=(-o StrictHostKeyChecking=accept-new)
 
 if [ ! -d "$LOCAL_SERVER_DIR" ]; then
-  echo "ERROR: local frontcache-server directory not found: $LOCAL_SERVER_DIR" >&2
+  echo "ERROR: local frontedge-server directory not found: $LOCAL_SERVER_DIR" >&2
   exit 1
 fi
 
@@ -80,8 +80,8 @@ fi
 # failure aborts without stopping the live service.
 ROOT_WAR="$LOCAL_SERVER_DIR/server/frontcache-base/webapps/ROOT.war"
 
-echo ">>> Building fresh WAR (./gradlew :frontcache-server:build) ..."
-( cd "$REPO_ROOT" && ./gradlew :frontcache-server:build )
+echo ">>> Building fresh WAR (./gradlew :frontedge-server:build) ..."
+( cd "$REPO_ROOT" && ./gradlew :frontedge-server:build )
 
 if [ ! -f "$ROOT_WAR" ]; then
   echo "ERROR: build did not produce $ROOT_WAR" >&2
@@ -140,14 +140,14 @@ ssh "${SSH_OPTS[@]}" "$SSH_TARGET" "
     sudo systemctl stop $SERVICE_NAME || true
   fi
   # delete the target folder
-  rm -rf ~/$REMOTE_DIR/frontcache-server
+  rm -rf ~/$REMOTE_DIR/frontedge-server
 "
 
 echo ">>> Creating ~/$REMOTE_DIR on $SSH_TARGET ..."
 ssh "${SSH_OPTS[@]}" "$SSH_TARGET" "mkdir -p ~/$REMOTE_DIR"
 
-echo ">>> Compressing frontcache-server ..."
-ARCHIVE="frontcache-server.tar.gz"
+echo ">>> Compressing frontedge-server ..."
+ARCHIVE="frontedge-server.tar.gz"
 LOCAL_ARCHIVE="$REPO_ROOT/$ARCHIVE"
 # COPYFILE_DISABLE stops macOS bsdtar from emitting AppleDouble (._*) sidecars;
 # --exclude drops any that already exist on disk plus .DS_Store. Jetty globs
@@ -171,14 +171,14 @@ rm -f "$LOCAL_ARCHIVE"
 
 if [ -n "$DEPLOY_WAR" ]; then
   echo ">>> Uploading the war with ${#WAR_JARS[@]} extra jar(s) to $SSH_TARGET ..."
-  scp "${SSH_OPTS[@]}" "$DEPLOY_WAR" "$SSH_TARGET:$REMOTE_DIR/frontcache-server/server/frontcache-base/webapps/ROOT.war"
+  scp "${SSH_OPTS[@]}" "$DEPLOY_WAR" "$SSH_TARGET:$REMOTE_DIR/frontedge-server/server/frontcache-base/webapps/ROOT.war"
 fi
 
 echo ">>> Installing and starting systemd service '$SERVICE_NAME' on $SSH_TARGET ..."
 ssh "${SSH_OPTS[@]}" "$SSH_TARGET" "
   set -e
   REMOTE_USER=\$(whoami)
-  SERVER_DIR=\"\$HOME/$REMOTE_DIR/frontcache-server\"
+  SERVER_DIR=\"\$HOME/$REMOTE_DIR/frontedge-server\"
   chmod +x \"\$SERVER_DIR/server/bin/frontcache\" \"\$SERVER_DIR/bin/frontcache\"
 
   sudo tee /etc/systemd/system/$SERVICE_NAME.service > /dev/null <<EOF
@@ -208,7 +208,7 @@ EOF
 "
 
 echo ">>> Done."
-echo "    Frontcache server copied to ~/$REMOTE_DIR/frontcache-server on $REMOTE_HOST"
+echo "    Frontcache server copied to ~/$REMOTE_DIR/frontedge-server on $REMOTE_HOST"
 echo "    Frontcache (systemd '$SERVICE_NAME') on :$FRONTCACHE_HTTP_PORT - plain HTTP, no TLS"
 echo "    Useful commands on the server:"
 echo "      sudo systemctl status $SERVICE_NAME"

@@ -17,7 +17,7 @@ apply plugin: 'war'
 
 // The base test classes (src/testFixtures - TestsBase and the *Tests the two node packages extend), TestConfig
 // and the FrontcacheStandaloneServer launcher are this project's TEST FIXTURES, so the Pro end-to-end suite
-// (frontcache-pro-tests, in the Pro repository, which includes this build) can run the same topology - these
+// (frontedge-pro-tests, in the Pro repository, which includes this build) can run the same topology - these
 // webapps, these FRONTCACHE_HOMEs - and extend the same base classes with the Pro jars on both nodes.
 // src/main is only what the webapps need - the combine servlets. ExecWait is in buildSrc.
 apply plugin: 'java-test-fixtures'

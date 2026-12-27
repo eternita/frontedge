@@ -8,7 +8,7 @@
 #
 # The build context is a small STAGING DIRECTORY assembled by
 # scripts/docker/build-push-images.sh: this Dockerfile, the entrypoint, and the distribution
-# tarball renamed to frontcache-server.tar.gz. Building from the release archive rather than
+# tarball renamed to frontedge-server.tar.gz. Building from the release archive rather than
 # from the repo working tree means the image is reproducible from a published artifact, and
 # the build host needs no JDK and no Gradle run.
 #
@@ -29,23 +29,24 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 # ADD auto-extracts a local .tar.gz, so the image needs no unzip/tar step of its own.
-# The archive expands to frontcache-server-<version>/; the symlink keeps every path below
+# The archive expands to frontedge-server-<version>/; the symlink keeps every path below
 # version-independent, the same shape the VM installer uses.
-ADD frontcache-server.tar.gz /opt/
-RUN test -d "/opt/frontcache-server-${FRONTCACHE_VERSION}" \
-      || { echo "ERROR: archive did not expand to /opt/frontcache-server-${FRONTCACHE_VERSION} - wrong --build-arg FRONTCACHE_VERSION?" >&2; exit 1; } \
- && ln -s "/opt/frontcache-server-${FRONTCACHE_VERSION}" /opt/frontcache-server
+ADD frontedge-server.tar.gz /opt/
+RUN test -d "/opt/frontedge-server-${FRONTCACHE_VERSION}" \
+      || { echo "ERROR: archive did not expand to /opt/frontedge-server-${FRONTCACHE_VERSION} - wrong --build-arg FRONTCACHE_VERSION?" >&2; exit 1; } \
+ && ln -s "/opt/frontedge-server-${FRONTCACHE_VERSION}" /opt/frontedge-server \
+ && ln -s frontedge-server /opt/frontcache-server   # the path before 2.18.0: existing mounts land in the new one
 
 # Keep a read-only copy of the shipped config OUTSIDE FRONTCACHE_HOME/conf, so a volume or
 # bind mount over conf/ cannot hide it. The entrypoint seeds only the files that are
 # missing, which is what lets an image upgrade deliver NEW config files into an existing
 # conf volume - Docker itself seeds a named volume from the image only on first use.
 RUN mkdir -p /opt/frontcache-defaults \
- && cp -a /opt/frontcache-server/FRONTCACHE_HOME/conf /opt/frontcache-defaults/conf
+ && cp -a /opt/frontedge-server/FRONTCACHE_HOME/conf /opt/frontcache-defaults/conf
 
 COPY seed-conf.sh entrypoint.sh /opt/fc-server/
 RUN chmod +x /opt/fc-server/entrypoint.sh \
-             /opt/frontcache-server/server/bin/frontcache /opt/frontcache-server/bin/frontcache
+             /opt/frontedge-server/server/bin/frontcache /opt/frontedge-server/bin/frontcache
 
 ENV FRONTCACHE_HTTP_PORT=9080
 EXPOSE 9080

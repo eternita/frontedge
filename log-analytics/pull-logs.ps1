@@ -47,8 +47,10 @@ if ([string]::IsNullOrEmpty($Hosts)) { $Hosts = $env:HOSTS }
 $RemoteLogDir = if ($env:REMOTE_LOG_DIR) { $env:REMOTE_LOG_DIR } else { '' }
 $LogDirCandidates = @(
     '/opt/frontcache/FRONTCACHE_HOME/logs'           # installer script (the default --dir)
-    '~/opt/frontcache-server/FRONTCACHE_HOME/logs'   # archive unpacked into the ssh user's home
-    '/opt/frontcache-server/FRONTCACHE_HOME/logs'    # archive unpacked under /opt
+    '~/opt/frontedge-server/FRONTCACHE_HOME/logs'    # archive unpacked into the ssh user's home
+    '/opt/frontedge-server/FRONTCACHE_HOME/logs'     # archive unpacked under /opt
+    '~/opt/frontcache-server/FRONTCACHE_HOME/logs'   # the same two, by the name before 2.18.0
+    '/opt/frontcache-server/FRONTCACHE_HOME/logs'
     '/opt/frontcache/logs'                           # logs symlinked/relocated out of FRONTCACHE_HOME
 )
 $DestDir      = if ($env:DEST_DIR)       { $env:DEST_DIR }       else { Join-Path $ScriptDir 'logs' }

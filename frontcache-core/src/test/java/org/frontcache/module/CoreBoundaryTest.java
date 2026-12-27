@@ -38,7 +38,7 @@ import org.junit.Test;
 
 /**
  * The boundary between the Apache-2.0 core and the Pro modules. The Pro classes are in their own modules
- * (frontcache-pro-license, frontcache-pro), which compile against the core and never the other way round -
+ * (frontedge-pro-license, frontedge-pro), which compile against the core and never the other way round -
  * so a core class naming one no longer compiles. What is left for this test is what the compiler cannot
  * see: a Pro class, or the module's services file, put back into the core (the Pro modules share the core's
  * package names, so a file dropped into org.frontcache.license or .warmer compiles fine), and a core class
@@ -56,8 +56,8 @@ public class CoreBoundaryTest {
 
 	/** The Pro modules' sources, beside this module in the private repository. */
 	private static final List<Path> PRO_SOURCES = List.of(
-			Paths.get("../frontcache-pro-license/src/main/java"),
-			Paths.get("../frontcache-pro/src/main/java"));
+			Paths.get("../frontedge-pro-license/src/main/java"),
+			Paths.get("../frontedge-pro/src/main/java"));
 
 	/** Packages that move to Pro whole, and the classes in them that stay. */
 	private static final Map<String, Set<String>> PRO_PACKAGES = Map.of(
@@ -94,9 +94,9 @@ public class CoreBoundaryTest {
 			if (isPro(fqn))
 				back.add(fqn);
 
-		assertTrue("Pro classes in frontcache-core - they belong in frontcache-pro / frontcache-pro-license:\n  "
+		assertTrue("Pro classes in frontcache-core - they belong in frontedge-pro / frontedge-pro-license:\n  "
 				+ String.join("\n  ", back), back.isEmpty());
-		assertFalse("the Pro module's services file is in frontcache-core - it is frontcache-pro's",
+		assertFalse("the Pro module's services file is in frontcache-core - it is frontedge-pro's",
 				Files.exists(Paths.get("src/main/resources/META-INF/services/org.frontcache.module.FrontcacheModule")));
 		// a plugin manifest in a core jar would make every Community node load the plugin it names
 		assertFalse("a plugin manifest is in frontcache-core - a plugin's manifest is in the plugin's own jar",

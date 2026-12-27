@@ -10,7 +10,7 @@
 # Frontcache runs as PID 1 via exec, so it receives Docker's SIGTERM directly.
 set -euo pipefail
 
-SERVER_DIR="/opt/frontcache-server"
+SERVER_DIR="/opt/frontedge-server"
 DEFAULTS_DIR="/opt/frontcache-defaults/conf"
 CONF_DIR="$SERVER_DIR/FRONTCACHE_HOME/conf"
 FRONTCACHE_HTTP_PORT="${FRONTCACHE_HTTP_PORT:-9080}"

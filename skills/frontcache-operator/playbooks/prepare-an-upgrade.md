@@ -24,7 +24,7 @@ for e in $FRONTCACHE_EDGES; do fc "$e" get-node-stats | jq -c --arg e "$e" '{edg
   plugins: [.plugins[]? | "\(.id) \(.version) \(.state)"]}'; done
 ```
 
-`before 2.17.0` - the node does not say. On the node: the installed directory's name (`frontcache-server-<version>`),
+`before 2.17.0` - the node does not say. On the node: the installed directory's name (`frontedge-server-<version>`, `frontcache-server-<version>` before 2.18.0),
 the container image's tag, or the core jar in the server's war -
 `unzip -l server/frontcache-base/webapps/ROOT.war | grep -o 'frontcache-core-[0-9.]*'`. A mixed fleet is the
 starting point to plan from: the oldest node decides what every rule may use until the last one is upgraded.
