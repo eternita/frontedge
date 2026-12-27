@@ -52,7 +52,7 @@ public class CoreBoundaryTest {
 	private static final Path SOURCES = Paths.get("src/main/java");
 
 	/** The plugin API ships in every Community node too - a Pro class there would be as wrong as in the core. */
-	private static final Path API_SOURCES = Paths.get("../frontcache-plugin-api/src/main/java");
+	private static final Path API_SOURCES = Paths.get("../frontedge-plugin-api/src/main/java");
 
 	/** The Pro modules' sources, beside this module in the private repository. */
 	private static final List<Path> PRO_SOURCES = List.of(
@@ -101,8 +101,8 @@ public class CoreBoundaryTest {
 		// a plugin manifest in a core jar would make every Community node load the plugin it names
 		assertFalse("a plugin manifest is in frontcache-core - a plugin's manifest is in the plugin's own jar",
 				Files.exists(Paths.get("src/main/resources/" + org.frontcache.plugin.PluginManifest.RESOURCE)));
-		assertFalse("a plugin manifest is in frontcache-plugin-api - a plugin's manifest is in the plugin's own jar",
-				Files.exists(Paths.get("../frontcache-plugin-api/src/main/resources/" + org.frontcache.plugin.PluginManifest.RESOURCE)));
+		assertFalse("a plugin manifest is in frontedge-plugin-api - a plugin's manifest is in the plugin's own jar",
+				Files.exists(Paths.get("../frontedge-plugin-api/src/main/resources/" + org.frontcache.plugin.PluginManifest.RESOURCE)));
 	}
 
 	@Test

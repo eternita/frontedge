@@ -1,9 +1,9 @@
 #!/bin/sh
 
 # Runs the end-to-end suite. Can be invoked from anywhere; gradle runs from the
-# repo root and the :frontcache-tests: subproject holds the servers + suite.
+# repo root and the :frontedge-tests: subproject holds the servers + suite.
 ROOT_DIR=$(cd "$(dirname "$0")" && pwd)
-TESTS_DIR="$ROOT_DIR/frontcache-tests"
+TESTS_DIR="$ROOT_DIR/frontedge-tests"
 cd "$ROOT_DIR" || exit 1
 
 # cleanup cache dirs & logs
@@ -39,13 +39,13 @@ rm -f "$TESTS_DIR"/FRONTCACHE_HOME_FILTER/conf/management-keys.conf "$TESTS_DIR"
 #   FC webfilter + web app (:8080)  <-  FC standalone reverse-proxy (:9080)
 # Each start task blocks until the server prints its "started successfully" line,
 # then leaves the server JVM running in the background.
-./gradlew :frontcache-tests:clean :frontcache-tests:startWebfilterFrontcache
-./gradlew :frontcache-tests:startStandaloneFrontcache
+./gradlew :frontedge-tests:clean :frontedge-tests:startWebfilterFrontcache
+./gradlew :frontedge-tests:startStandaloneFrontcache
 # The Community console (:7090), which CommunityEditionTests checks for Pro screens. Not 7080: that is
 # where a developer's own console usually runs.
-./gradlew :frontcache-tests:startConsole
+./gradlew :frontedge-tests:startConsole
 
-./gradlew :frontcache-tests:end2endTests
+./gradlew :frontedge-tests:end2endTests
 
 # Stop the servers with SIGTERM first so their JVM shutdown hooks run — that is what
 # flushes each one's jacoco .exec file. SIGKILL only as a fallback for a hung JVM.
@@ -82,7 +82,7 @@ rm -f "$TESTS_DIR"/FRONTCACHE_HOME_FILTER/conf/management-keys.conf "$TESTS_DIR"
 
 # Coverage report. Runs AFTER the kill above, because the server JVMs only write their
 # .exec files on shutdown — running it earlier would report 0% for all engine-side code.
-./gradlew :frontcache-tests:jacocoIntegrationTestReport
+./gradlew :frontedge-tests:jacocoIntegrationTestReport
 
 # cleanup / stop gradle daemons
 ./gradlew -stop

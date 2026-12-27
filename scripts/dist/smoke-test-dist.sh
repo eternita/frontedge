@@ -101,13 +101,13 @@ fi
 
 # ---- console -----------------------------------------------------------------
 if [ "$WHAT" = "all" ] || [ "$WHAT" = "console" ]; then
-  unpack "$REPO_ROOT/frontcache-console/build/distributions/frontcache-console-$VERSION.zip"
-  CONSOLE_DIR="$TMP/frontcache-console-$VERSION"
+  unpack "$REPO_ROOT/frontedge-console/build/distributions/frontedge-console-$VERSION.zip"
+  CONSOLE_DIR="$TMP/frontedge-console-$VERSION"
 
-  [ -x "$CONSOLE_DIR/bin/frontcache-console" ] || fail "bin/frontcache-console is not executable in the archive"
+  [ -x "$CONSOLE_DIR/bin/frontedge-console" ] || fail "bin/frontedge-console is not executable in the archive"
 
   echo ">>> starting the console on :$CONSOLE_PORT"
-  FRONTCACHE_CONSOLE_PORT="$CONSOLE_PORT" "$CONSOLE_DIR/bin/frontcache-console" > "$TMP/console.log" 2>&1 &
+  FRONTCACHE_CONSOLE_PORT="$CONSOLE_PORT" "$CONSOLE_DIR/bin/frontedge-console" > "$TMP/console.log" 2>&1 &
   CONSOLE_PID=$!
 
   wait_for_line "has been started successfully" "$TMP/console.log" "$CONSOLE_PID" \
@@ -117,7 +117,7 @@ if [ "$WHAT" = "all" ] || [ "$WHAT" = "console" ]; then
   echo ">>> stopping the console"
   kill "$CONSOLE_PID"; wait "$CONSOLE_PID" 2>/dev/null || true
   CONSOLE_PID=""
-  echo "OK: frontcache-console-$VERSION.zip boots from a clean unpack"
+  echo "OK: frontedge-console-$VERSION.zip boots from a clean unpack"
 fi
 
 # ---- MCP server --------------------------------------------------------------

@@ -56,7 +56,10 @@ set -euo pipefail
 
 MAVEN_BASE="https://repo.eternita.co/maven2/org/frontcache"
 SERVICE_NAME="frontcache"
-CONSOLE_SERVICE_NAME="frontcache-console"
+CONSOLE_SERVICE_NAME="frontedge-console"
+# The console's name before 2.18.0: its archive, launcher, config file, link and service. A release before that is
+# still installed under it, and an install made under it is moved to the new one.
+LEGACY_CONSOLE="frontcache-console"
 
 # ---- defaults ----------------------------------------------------------------
 VERSION=""
@@ -151,7 +154,7 @@ if [ "$MODE" = "uninstall" ]; then
   confirm "Stop the services and remove $INSTALL_DIR/frontcache* and the '$SERVICE_USER' user?" \
     || die "aborted"
 
-  for svc in "$SERVICE_NAME" "$CONSOLE_SERVICE_NAME"; do
+  for svc in "$SERVICE_NAME" "$CONSOLE_SERVICE_NAME" "$LEGACY_CONSOLE"; do
     if [ "$HAVE_SYSTEMD" = 1 ] && systemctl list-unit-files 2>/dev/null | grep -q "^${svc}.service"; then
       run systemctl stop "$svc" || true
       run systemctl disable "$svc" || true
@@ -164,10 +167,10 @@ if [ "$MODE" = "uninstall" ]; then
 
   # Config and logs are deliberately NOT deleted: they are the operator's data. The paths are
   # printed so removing them stays a conscious act.
-  run rm -f "$INSTALL_DIR/frontcache" "$INSTALL_DIR/frontcache-console"
+  run rm -f "$INSTALL_DIR/frontcache" "$INSTALL_DIR/$CONSOLE_SERVICE_NAME" "$INSTALL_DIR/$LEGACY_CONSOLE"
   log "Services removed. Left in place on purpose:"
   log "    $INSTALL_DIR/frontcache-server-*   (config, cache, logs)"
-  log "    $INSTALL_DIR/frontcache-console-*"
+  log "    $INSTALL_DIR/frontedge-console-*   $INSTALL_DIR/$LEGACY_CONSOLE-*"
   log "    the '$SERVICE_USER' user"
   log "Remove them yourself once you are sure you want the data gone."
   exit 0
@@ -224,8 +227,13 @@ fi
 
 TARGET_DIR="$INSTALL_DIR/frontcache-server-$VERSION"
 LINK_DIR="$INSTALL_DIR/frontcache"
-CONSOLE_TARGET_DIR="$INSTALL_DIR/frontcache-console-$VERSION"
-CONSOLE_LINK_DIR="$INSTALL_DIR/frontcache-console"
+CONSOLE_MODULE="frontedge-console"
+if [ "$(printf '%s\n' "${VERSION%%-*}" 2.18.0 | sort -V | head -1)" != 2.18.0 ]; then
+  CONSOLE_MODULE="$LEGACY_CONSOLE"
+  CONSOLE_SERVICE_NAME="$LEGACY_CONSOLE"
+fi
+CONSOLE_TARGET_DIR="$INSTALL_DIR/$CONSOLE_MODULE-$VERSION"
+CONSOLE_LINK_DIR="$INSTALL_DIR/$CONSOLE_MODULE"
 
 # ---- platform (for --with-runtime) -------------------------------------------
 # The runtime bundles are per-OS/arch because jlink cannot cross-link, so the installer has
@@ -346,7 +354,7 @@ stage_archive() {
 
   case "$module" in
     frontcache-server)  local_copy="$ARCHIVE" ;;
-    frontcache-console) local_copy="$CONSOLE_ARCHIVE" ;;
+    frontedge-console|"$LEGACY_CONSOLE") local_copy="$CONSOLE_ARCHIVE" ;;
   esac
 
   if [ -n "$local_copy" ]; then
@@ -404,6 +412,7 @@ WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/frontcache-install.XXXXXX")"
 legacy_conf_name() {
   case "$1" in
     resilience.properties) echo hystrix.properties ;;   # renamed in 2.7, old name unread since 2.9.0
+    frontedge-console.conf) echo frontcache-console.conf ;;   # renamed in 2.18.0
   esac
 }
 
@@ -454,10 +463,9 @@ carry_over_conf() {
 
     run mv "$new_conf/$name" "$new_conf/$name.new"
     run mv "$new_conf/$legacy" "$new_conf/$name"
-    log "    $legacy was renamed to $name and the old name is no longer read - your settings have"
-    log "      been MOVED to $name so they still apply; the shipped default is beside them as"
-    log "      $name.new. The hystrix.* keys inside the file are still supported, so nothing"
-    log "      inside it needed to change."
+    log "    $legacy is now called $name - your settings have been MOVED to $name,"
+    log "      so they still apply; the shipped default is beside them as"
+    log "      $name.new. Nothing inside the file needs to change."
     renamed=$((renamed + 1))
   done
 
@@ -580,7 +588,7 @@ write_unit "$SERVICE_NAME" "Frontcache standalone server" \
 
 # ---- console (optional) ------------------------------------------------------
 if [ "$WITH_CONSOLE" = 1 ]; then
-  CONSOLE_TGZ="$(stage_archive frontcache-console)"
+  CONSOLE_TGZ="$(stage_archive "$CONSOLE_MODULE")"
 
   if [ -d "$CONSOLE_TARGET_DIR" ]; then
     stop_service_if_running "$CONSOLE_SERVICE_NAME"
@@ -590,6 +598,8 @@ if [ "$WITH_CONSOLE" = 1 ]; then
     PREV_CONSOLE_CONF="$WORK_DIR/prev-console-conf"
   elif [ -L "$CONSOLE_LINK_DIR" ]; then
     PREV_CONSOLE_CONF="$(readlink -f "$CONSOLE_LINK_DIR")/conf"
+  elif [ -L "$INSTALL_DIR/$LEGACY_CONSOLE" ]; then
+    PREV_CONSOLE_CONF="$(readlink -f "$INSTALL_DIR/$LEGACY_CONSOLE")/conf"
   else
     PREV_CONSOLE_CONF=""
   fi
@@ -601,8 +611,25 @@ if [ "$WITH_CONSOLE" = 1 ]; then
   run chown -R "$SERVICE_USER:$SERVICE_USER" "$CONSOLE_TARGET_DIR"
   run ln -sfn "$CONSOLE_TARGET_DIR" "$CONSOLE_LINK_DIR"
 
+  # The service under its old name holds port 7080: it goes before the new one starts. Its drop-ins move along.
+  if [ "$CONSOLE_MODULE" != "$LEGACY_CONSOLE" ]; then
+    old_unit="/etc/systemd/system/$LEGACY_CONSOLE.service"
+    if [ -f "$old_unit" ]; then
+      log "Moving the $LEGACY_CONSOLE service to $CONSOLE_SERVICE_NAME"
+      if [ "$HAVE_SYSTEMD" = 1 ]; then
+        run systemctl stop "$LEGACY_CONSOLE" || true
+        run systemctl disable "$LEGACY_CONSOLE" || true
+      fi
+      run rm -f "$old_unit"
+      if [ -d "$old_unit.d" ] && [ ! -e "/etc/systemd/system/$CONSOLE_SERVICE_NAME.service.d" ]; then
+        run mv "$old_unit.d" "/etc/systemd/system/$CONSOLE_SERVICE_NAME.service.d"
+      fi
+    fi
+    [ -L "$INSTALL_DIR/$LEGACY_CONSOLE" ] && run rm -f "$INSTALL_DIR/$LEGACY_CONSOLE"
+  fi
+
   write_unit "$CONSOLE_SERVICE_NAME" "Frontcache console" \
-    "$CONSOLE_LINK_DIR/bin" "$CONSOLE_LINK_DIR/bin/frontcache-console" \
+    "$CONSOLE_LINK_DIR/bin" "$CONSOLE_LINK_DIR/bin/$CONSOLE_MODULE" \
     "Environment=FRONTCACHE_CONSOLE_PORT=7080"
 fi
 

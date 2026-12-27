@@ -85,7 +85,7 @@ upgrades would silently keep running on old config. Files you have edited are ne
 > **The console the image renders has no login**, and can invalidate cache across the whole fleet.
 > The console itself authenticates - a login page, one user - but the config the entrypoint writes
 > from `FC_NODES` carries no `user`/`password`, so authentication is off until you mount a
-> `frontcache-console.conf` that sets them. It is published on `127.0.0.1` by default; reach it over
+> `frontedge-console.conf` that sets them. It is published on `127.0.0.1` by default; reach it over
 > an ssh tunnel, or put an authenticating proxy in front of it. Do not bind it to a public
 > interface.
 
@@ -110,7 +110,7 @@ Three images are produced:
 | Image | Contents | Ports |
 | --- | --- | --- |
 | `pavlikovskiy/frontcache-server:<tag>` | Frontcache | 9080 |
-| `pavlikovskiy/frontcache-console:<tag>` | console | 7080 |
+| `pavlikovskiy/frontedge-console:<tag>` | console | 7080 |
 | `pavlikovskiy/frontedge-mcp:<tag>` | MCP server | none |
 
 A semver tag also publishes its `X.Y` alias, so `2.5.0` pushes `2.5` as well and a customer

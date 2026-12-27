@@ -46,7 +46,7 @@ if [ "${1:-}" = "--_inner" ]; then
   if [ "$module" = "frontcache-server" ]; then
     launcher="$root/bin/frontcache"; portvar="FRONTCACHE_HTTP_PORT"
   else
-    launcher="$root/bin/frontcache-console"; portvar="FRONTCACHE_CONSOLE_PORT"
+    launcher="$root/bin/frontedge-console"; portvar="FRONTCACHE_CONSOLE_PORT"
   fi
 
   # env -i is the crux: no PATH-inherited java, and critically no JAVA_HOME, so if the
@@ -83,11 +83,11 @@ if [ "${1:-}" = "--_inner" ]; then
   # A jlink runtime built without that module boots, serves every other screen and accepts
   # connections on the port exactly like a correct one - the failure is a NoClassDefFoundError
   # out of that servlet's static initializer, the first time anyone opens the page. Which is
-  # how frontcache-console 2.9.0 shipped with java.net.http missing from JLINK_MODULES.
+  # how the 2.9.0 console shipped with java.net.http missing from JLINK_MODULES.
   #
   # So ask for the relay. "Unknown edge" (403) is the expected answer - "smoke-test" is not one
   # of the console's edges - and any answer at all means the class initialized. A 5xx does not.
-  if [ "$module" = "frontcache-console" ]; then
+  if [ "$module" = "frontedge-console" ]; then
     reply=""
     # admin/admin is what the bundled conf ships; ConsoleAuthFilter answers 401 without it, and
     # a 401 never reaches the servlet, so that is a broken assertion rather than a pass.
@@ -184,7 +184,7 @@ done
 
 MODULES=""
 [ "$ONLY" = "all" ] || [ "$ONLY" = "server" ]  && MODULES="frontcache-server"
-[ "$ONLY" = "all" ] || [ "$ONLY" = "console" ] && MODULES="${MODULES:+$MODULES }frontcache-console"
+[ "$ONLY" = "all" ] || [ "$ONLY" = "console" ] && MODULES="${MODULES:+$MODULES }frontedge-console"
 
 # Default to whatever has actually been built, so this never fails on a target you did not ask
 # build-runtime-bundles.sh for.

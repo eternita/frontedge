@@ -6,20 +6,21 @@
 # one webapp at context "/"), listening on $FRONTCACHE_CONSOLE_PORT (7080 by default). The
 # console CAN authenticate (a login page, one user), but the config rendered below carries no
 # user/password - so this container runs unauthenticated unless the operator mounts their own
-# frontcache-console.conf. It can invalidate cache across the whole fleet either way, so it
+# frontedge-console.conf. It can invalidate cache across the whole fleet either way, so it
 # must never be published to a public interface.
 #
 # Config resolution, in order:
-#   1. a frontcache-console.conf mounted over /opt/frontcache-console/conf - used as-is
+#   1. a frontedge-console.conf mounted over /opt/frontedge-console/conf - used as-is
 #   2. FC_NODES (+ FC_API_KEY) set  - the file is rendered from them at startup
 #   3. neither - the image's placeholder default is seeded and the console starts with no
 #      usable nodes, which is enough to prove the container works but not to monitor anything
 set -euo pipefail
 
-CONSOLE_DIR="/opt/frontcache-console"
+CONSOLE_DIR="/opt/frontedge-console"
 DEFAULTS_DIR="/opt/frontcache-defaults/conf"
 CONF_DIR="$CONSOLE_DIR/conf"
-CONF_FILE="$CONF_DIR/frontcache-console.conf"
+CONF_FILE="$CONF_DIR/frontedge-console.conf"
+[ -f "$CONF_DIR/frontcache-console.conf" ] && CONF_FILE="$CONF_DIR/frontcache-console.conf"   # an existing mount
 PORT="${FRONTCACHE_CONSOLE_PORT:-7080}"
 
 mkdir -p "$CONF_DIR"
@@ -40,7 +41,7 @@ done
 # own file over the seeded placeholder - detected by the placeholder's example host.
 if [ -n "${FC_NODES:-}" ]; then
   if grep -q 'www\.example\.com' "$CONF_FILE" 2>/dev/null; then
-    echo ">>> Rendering conf/frontcache-console.conf from FC_NODES ..."
+    echo ">>> Rendering conf/frontedge-console.conf from FC_NODES ..."
     urls=""
     for node in $(echo "$FC_NODES" | tr ',' ' '); do
       [ -n "$node" ] || continue
@@ -48,7 +49,7 @@ if [ -n "${FC_NODES:-}" ]; then
     done
     cat > "$CONF_FILE" <<CONF
 # Managed by the fc-console entrypoint (rendered from FC_NODES / FC_API_KEY).
-# Mount your own file over /opt/frontcache-console/conf to take ownership of it.
+# Mount your own file over /opt/frontedge-console/conf to take ownership of it.
 frontcache {
     console {
         urls = [${urls}]
@@ -57,7 +58,7 @@ frontcache {
 }
 CONF
   else
-    echo ">>> FC_NODES is set but conf/frontcache-console.conf has been customised - leaving it alone"
+    echo ">>> FC_NODES is set but conf/frontedge-console.conf has been customised - leaving it alone"
   fi
 fi
 
@@ -65,4 +66,4 @@ fi
 export FRONTCACHE_CONFIG="${FRONTCACHE_CONFIG:-$CONF_FILE}"
 
 echo ">>> Starting the Frontcache console on :$PORT ..."
-exec env FRONTCACHE_CONSOLE_PORT="$PORT" "$CONSOLE_DIR/bin/frontcache-console"
+exec env FRONTCACHE_CONSOLE_PORT="$PORT" "$CONSOLE_DIR/bin/frontedge-console"

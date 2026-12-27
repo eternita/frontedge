@@ -12,14 +12,14 @@ edit ${FRONTCACHE_HOME}/conf/frontcache.properties
 
 copy binaries to Tomcat
   copy ${FRONTCACHE_HOME}/bin/ROOT.war to ${TOMCAT_HOME}/webapps
-  copy ${FRONTCACHE_HOME}/bin/frontcache-console.war to ${TOMCAT_HOME}/webapps
+  copy ${FRONTCACHE_HOME}/bin/frontedge-console.war to ${TOMCAT_HOME}/webapps
                     
 start tomcat
 
 It's ready:
   Point browser to http://localhost:9080/
     You can see some content from www.example.com (or other site you pointed in 'front-cache.origin-host' variable)
-  Point browser to http://localhost:9080/frontcache-console/
+  Point browser to http://localhost:9080/frontedge-console/
     You can see Frontcache Console with real-time data and configs 
      
 

@@ -96,7 +96,7 @@ subprojects {
 
     // Unit-test coverage. Output mirrors the test reports' unit/integration split
     // (reports/tests/unit), so this lands in reports/jacoco/unit — the e2e suite's
-    // report is reports/jacoco/integration in frontcache-tests/build.gradle.
+    // report is reports/jacoco/integration in frontedge-tests/build.gradle.
     jacocoTestReport {
         reports {
             html.required = true
@@ -213,7 +213,7 @@ def eternitaMaven(repos) {
 // distribution bundles are published from the block further down (frontedge-mcp's join its jar's publication).
 // Gradle's maven-publish speaks s3:// natively.
 // Run with: ./gradlew publish  (or publishToMavenLocal for a dry run)
-configure([project(':frontcache-plugin-api'), project(':frontcache-plugin-testkit'), project(':frontcache-core'),
+configure([project(':frontedge-plugin-api'), project(':frontedge-plugin-testkit'), project(':frontcache-core'),
 		project(':frontcache-agent'), project(':frontedge-mcp')]) {
 	apply plugin: 'maven-publish'
 
@@ -279,7 +279,7 @@ configure([project(':frontcache-plugin-api'), project(':frontcache-plugin-testki
 // class here names one, or a library but Jackson's annotations and Typesafe Config. frontcache-core exposes it
 // as an api dependency, so a node, a filter-mode application and the Community war all carry it. Versioned with the core; what a plugin is compatible with is the
 // plugin-api MAJOR in its manifest (PluginManifest.PLUGIN_API), not this artifact's version.
-project(':frontcache-plugin-api') {
+project(':frontedge-plugin-api') {
 	dependencies {
 		// ActionResponse, the management responses' base, carries Jackson's @JsonIgnoreProperties
 		api 'com.fasterxml.jackson.core:jackson-annotations:2.22'
@@ -294,9 +294,9 @@ project(':frontcache-plugin-api') {
 // scheduler, writeList with the node's rules - with the node's kind checks), fakes of the serve and decide views,
 // and PluginContract, the abstract JUnit 4 test every plugin's test extends. Nothing of frontcache-core: a
 // plugin is tested against the API's contract, as a dropped-in plugin's class loader shows it.
-project(':frontcache-plugin-testkit') {
+project(':frontedge-plugin-testkit') {
 	dependencies {
-		api project(':frontcache-plugin-api')
+		api project(':frontedge-plugin-api')
 		// a plugin's tests extend PluginContract, a JUnit 4 test - test-scoped for the plugin, api here
 		api 'junit:junit:4.13.2'
 	}
@@ -407,7 +407,7 @@ project(':frontcache-core') {
         provided        'jakarta.servlet:jakarta.servlet-api:6.0.0'
 		provided        'jakarta.servlet.jsp:jakarta.servlet.jsp-api:3.1.1'
 
-		api				project(':frontcache-plugin-api')
+		api				project(':frontedge-plugin-api')
 		api 			'com.fasterxml.jackson.core:jackson-databind:2.22.1'
 		api         	'com.fasterxml.jackson.core:jackson-annotations:2.22'
         // HttpClient 5.3.1. The 4.5 branch ended at 4.5.14 (maintenance only), and 5.x is where every
@@ -494,7 +494,7 @@ project(':frontcache-agent') {
 project(':frontedge-mcp') {
 	apply plugin: 'application'
 
-	// McpProcess - the installed launcher driven as a client drives it - is a test fixture: frontcache-tests runs it
+	// McpProcess - the installed launcher driven as a client drives it - is a test fixture: frontedge-tests runs it
 	// against the two e2e nodes.
 	apply plugin: 'java-test-fixtures'
 
@@ -591,7 +591,7 @@ project(':frontcache-server') {
 
 	// Sync, not Copy: the launcher deploys exactly ONE webapp (ROOT.war), so nothing else
 	// belongs in this directory - and a Copy leaves whatever was there before. A stale
-	// frontcache-console.war, hand-copied here long ago, survived that way: harmless to the
+	// frontedge-console.war, hand-copied here long ago, survived that way: harmless to the
 	// distribution archive (which is built from task outputs, not from this tree) but shipped
 	// to remote hosts by scripts/dev/deploy-build-remote.sh, which tars the whole tree. Sync deletes
 	// anything that is not ROOT.war on the next build, on every machine.
@@ -622,7 +622,7 @@ project(':frontcache-server') {
 	//
 	// The archive is built from the task outputs (war / jar / configurations.provided)
 	// rather than from the in-place server/ tree, so a developer's leftovers there -
-	// a populated server/lib, a hand-copied frontcache-console.war - can never leak
+	// a populated server/lib, a hand-copied frontedge-console.war - can never leak
 	// into a release.
 	apply plugin: 'distribution'
 
@@ -695,13 +695,13 @@ project(':frontcache-server') {
 		systemProperty 'frontcache.jetty.port', '9080'
 		systemProperty 'frontcache.jetty.webapp', "${projectDir}/src/main/webapp"
 		systemProperty 'frontcache.home', "${projectDir}/FRONTCACHE_HOME"
-		systemProperty 'org.frontcache.console.config', "${projectDir}/FRONTCACHE_HOME/conf/frontcache-console.conf"
+		systemProperty 'org.frontcache.console.config', "${projectDir}/FRONTCACHE_HOME/conf/frontedge-console.conf"
 		systemProperty 'logback.configurationFile', "${projectDir}/FRONTCACHE_HOME/conf/fc-logback.xml"
 	}
 }
 
 
-project(':frontcache-console') {
+project(':frontedge-console') {
 	apply plugin: 'war'
 
 	ext {
@@ -735,14 +735,14 @@ project(':frontcache-console') {
 	// FrontcacheJettyServer launcher deploys exactly one webapp at context '/'.
 	//
 	// Layout is flatter than frontcache-server (no legacy server/ nesting):
-	//   bin/frontcache-console  lib/*.jar  webapps/ROOT.war  conf/  logs/
+	//   bin/frontedge-console  lib/*.jar  webapps/ROOT.war  conf/  logs/
 	// The war carries Spring + frontcache-core in WEB-INF/lib; lib/ holds only the
 	// Jetty 12 EE10 launcher classpath plus this module's jar (ConsoleJettyServer).
 	apply plugin: 'distribution'
 
 	distributions {
 		main {
-			distributionBaseName = 'frontcache-console'
+			distributionBaseName = 'frontedge-console'
 			contents {
 				exclude '**/.DS_Store', '**/._*'
 
@@ -812,12 +812,12 @@ project(':frontcache-console') {
 		systemProperty 'frontcache.jetty.webapp', "${projectDir}/src/main/webapp"
 		// Without this the console comes up with no edge list at all - every screen empty - because
 		// FrontcacheService reads it from FRONTCACHE_CONFIG or this property and nowhere else.
-		systemProperty 'org.frontcache.console.config', "${projectDir}/config/frontcache-console.conf"
+		systemProperty 'org.frontcache.console.config', "${projectDir}/config/frontedge-console.conf"
 		systemProperty 'logback.configurationFile', "${projectDir}/config/fc-logback.xml"
 	}
 }
 
-// The end-to-end / integration test suite lives in the ':frontcache-tests'
+// The end-to-end / integration test suite lives in the ':frontedge-tests'
 // subproject. It depends on frontcache-core / frontcache-agent as project
 // dependencies and is run with the repo-root tests.sh, which starts the two
 // embedded Jetty servers, runs the suite, then kills them. It is deliberately
@@ -829,7 +829,7 @@ project(':frontcache-console') {
 // to the same public-read S3 Maven repo as the jars, so no extra hosting is needed:
 //   https://repo.eternita.co/maven2/org/frontcache/frontcache-server/<v>/frontcache-server-<v>.zip
 // Release step:  ./gradlew dist && ./gradlew publish
-configure([project(':frontcache-server'), project(':frontcache-console'), project(':frontedge-mcp')]) {
+configure([project(':frontcache-server'), project(':frontedge-console'), project(':frontedge-mcp')]) {
 	apply plugin: 'maven-publish'
 
 	def zipFile = tasks.named('distZip', Zip).flatMap { it.archiveFile }
@@ -852,9 +852,9 @@ configure([project(':frontcache-server'), project(':frontcache-console'), projec
 		: isMcp
 		? ['bin/frontedge-mcp', 'conf/frontedge-mcp.conf', 'lib/launcher/frontcache.properties', "lib/frontcache-core-${project.version}.jar".toString(),
 		   'README-INSTALL.md', 'LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES.txt']
-		: ['webapps/ROOT.war', 'bin/frontcache-console', 'conf/frontcache-console.conf',
+		: ['webapps/ROOT.war', 'bin/frontedge-console', 'conf/frontedge-console.conf',
 		   'conf/fc-logback.xml', 'README-INSTALL.md', 'LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES.txt']
-	def forbidden = ['.DS_Store', '._', 'frontcache-console.war', '.log', 'l2-lucene-index/', 'instance.id', 'frontcache.license']
+	def forbidden = ['.DS_Store', '._', 'frontedge-console.war', '.log', 'l2-lucene-index/', 'instance.id', 'frontcache.license']
 
 	// ---- third-party licenses -----------------------------------------------------
 	// THIRD-PARTY-NOTICES.txt at the bundle's root lists every library the bundle carries - the war's
@@ -1076,15 +1076,15 @@ configure([project(':frontcache-server'), project(':frontcache-console'), projec
 
 	publishing {
 		publications {
-			// The console's own classes as a library, org.frontcache:frontcache-console-classes - what a console
+			// The console's own classes as a library, org.frontcache:frontedge-console-classes - what a console
 			// plugin (the Pro one is the only one) compiles against: ConsolePlugin, NavEntry, the services and
 			// models it extends. The bundle below stays the console's distribution; this is not a way to run it.
 			if (!isServer && !isMcp) {
 				consoleClasses(MavenPublication) {
-					artifactId = 'frontcache-console-classes'
+					artifactId = 'frontedge-console-classes'
 					from components.java
 					pom {
-						name = "${project.group}:frontcache-console-classes"
+						name = "${project.group}:frontedge-console-classes"
 						description = 'Frontcache console classes - the API a console plugin compiles against'
 						url = 'https://github.com/eternita/frontedge'
 						licenses {
@@ -1171,6 +1171,25 @@ tasks.register('dist') {
 	dependsOn ':frontcache-core:frontcacheHomeZip',
 	          ':frontcache-server:distZip', ':frontcache-server:distTar', ':frontcache-server:distChecksums',
 	          ':frontcache-server:assetChecksums',
-	          ':frontcache-console:distZip', ':frontcache-console:distTar', ':frontcache-console:distChecksums',
+	          ':frontedge-console:distZip', ':frontedge-console:distTar', ':frontedge-console:distChecksums',
 	          ':frontedge-mcp:distZip', ':frontedge-mcp:distTar', ':frontedge-mcp:distChecksums'
+}
+
+// The library coordinates before 2.18.0: a POM each, which sends Maven and Gradle to the new name.
+def relocated = [':frontedge-plugin-api': ['frontcache-plugin-api', 'frontedge-plugin-api'],
+                 ':frontedge-plugin-testkit': ['frontcache-plugin-testkit', 'frontedge-plugin-testkit'],
+                 ':frontedge-console': ['frontcache-console-classes', 'frontedge-console-classes']]
+relocated.each { path, names ->
+	project(path).publishing.publications.create('relocation', MavenPublication) {
+		artifactId = names[0]
+		pom {
+			name = "org.frontcache:${names[0]}"
+			description = "Moved to org.frontcache:${names[1]}"
+			licenses { license { name = rootProject.pomLicense.name; url = rootProject.pomLicense.url } }
+			distributionManagement { relocation {
+				artifactId = names[1]
+				message = "renamed in 2.18.0"
+			} }
+		}
+	}
 }

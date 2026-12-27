@@ -45,7 +45,7 @@
 #   - Frontcache configs (FRONTCACHE_HOME/conf: resilience.properties, fc-logback.xml, fallbacks.conf, ...)
 #   - the L2 Lucene cache, logs, or frontcache.id
 #   - nginx (front door / gzip / TLS)
-#   - the frontcache-console web app
+#   - the frontedge-console web app
 #
 # Flags:
 #   --with-config   ALSO sync FRONTCACHE_HOME/conf from this repo (e.g. after changing
@@ -325,8 +325,9 @@ ssh "${SSH_OPTS[@]}" "$SSH_TARGET" "
   # serving JSPs out of its extraction right now - deleting that under it breaks it until the
   # next restart, which this script does not do. So skip the sweep when one is running; the
   # node's own extraction is keyed on the war's timestamp and is re-made on start anyway.
-  if systemctl is-active --quiet frontcache-console 2>/dev/null; then
-    echo \"   (kept /tmp/jetty-*: frontcache-console is running and shares /tmp)\"
+  # frontcache-console is its service name before 2.18.0; one is-active call names both and succeeds when either runs.
+  if systemctl is-active --quiet frontedge-console frontcache-console 2>/dev/null; then
+    echo \"   (kept /tmp/jetty-*: a Frontcache console is running and shares /tmp)\"
   else
     \$SUDO rm -rf /tmp/jetty-* 2>/dev/null || true
   fi

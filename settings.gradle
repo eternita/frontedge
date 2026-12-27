@@ -1,2 +1,2 @@
 rootProject.name = 'frontedge'
-include 'frontcache-plugin-api', 'frontcache-plugin-testkit', 'frontcache-core', 'frontcache-server', 'frontcache-agent', 'frontcache-console', 'frontcache-tests', 'frontedge-mcp'
+include 'frontedge-plugin-api', 'frontedge-plugin-testkit', 'frontcache-core', 'frontcache-server', 'frontcache-agent', 'frontedge-console', 'frontedge-tests', 'frontedge-mcp'

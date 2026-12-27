@@ -162,7 +162,7 @@ rules, allow it (Frontcache warns at startup when a rule would block it).
   on loopback (`-p 127.0.0.1:7080:7080`), on an internal network, behind an ssh tunnel, or behind
   an authenticating proxy. Never public.
 - Its `apiKey` must match each node's `front-cache.api-key`, so the console holds a credential
-  for every node it watches. Treat `conf/frontcache-console.conf` as a secret.
+  for every node it watches. Treat `conf/frontedge-console.conf` as a secret.
 - **2.7 closed a real hole in the stream proxy.** It used to fetch whatever URL was passed in its
   `origin` parameter — *and attach your api key to the request*. A crafted `origin` could
   therefore aim an authenticated request at a host of the caller's choosing. It now refuses

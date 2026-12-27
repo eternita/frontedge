@@ -81,7 +81,7 @@ final class PluginClassLoader extends URLClassLoader {
 		private final ClassLoader core;
 
 		ApiView(ClassLoader core) {
-			super("frontcache-plugin-api", ClassLoader.getPlatformClassLoader());
+			super("frontedge-plugin-api", ClassLoader.getPlatformClassLoader());
 			this.core = core;
 		}
 

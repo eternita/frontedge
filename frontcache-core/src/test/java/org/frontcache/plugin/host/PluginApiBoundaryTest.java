@@ -31,7 +31,7 @@ import java.util.stream.Stream;
 import org.junit.Test;
 
 /**
- * {@code frontcache-plugin-api} is what a plugin compiles against and what a plugin's own class loader will see:
+ * {@code frontedge-plugin-api} is what a plugin compiles against and what a plugin's own class loader will see:
  * it names <b>no engine class</b> - plugins see views and value types, never the engine's mutable objects - and no
  * library but Jackson's annotations and Typesafe Config's {@code Config} (a plugin's config is handed over parsed: a
  * stable, dependency-free library the core carries anyway). A plugin built against one {@code plugin-api} major must
@@ -39,7 +39,7 @@ import org.junit.Test;
  */
 public class PluginApiBoundaryTest {
 
-	private static final Path API_SOURCES = Paths.get("../frontcache-plugin-api/src/main/java");
+	private static final Path API_SOURCES = Paths.get("../frontedge-plugin-api/src/main/java");
 
 	/**
 	 * What an API source may import: the JDK, the API itself, ActionResponse (moved into it), Jackson's annotations
@@ -89,7 +89,7 @@ public class PluginApiBoundaryTest {
 				violations.add(relative + " is outside org.frontcache.plugin - the API's only other class is ActionResponse");
 		}
 
-		assertTrue("frontcache-plugin-api must name no engine class and no library (plugins see views, never the"
+		assertTrue("frontedge-plugin-api must name no engine class and no library (plugins see views, never the"
 				+ " engine):\n  " + String.join("\n  ", violations), violations.isEmpty());
 	}
 }

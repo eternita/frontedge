@@ -127,11 +127,11 @@ verify_modules() {
 
   local jars=""
   local j
-  for j in "$REPO_ROOT"/frontcache-plugin-api/build/libs/frontcache-plugin-api-"$VERSION".jar \
+  for j in "$REPO_ROOT"/frontedge-plugin-api/build/libs/frontedge-plugin-api-"$VERSION".jar \
            "$REPO_ROOT"/frontcache-core/build/libs/frontcache-core-"$VERSION".jar \
            "$REPO_ROOT"/frontcache-agent/build/libs/frontcache-agent-"$VERSION".jar \
            "$REPO_ROOT"/frontcache-server/build/libs/frontcache-server-"$VERSION".jar \
-           "$REPO_ROOT"/frontcache-console/build/libs/frontcache-console-"$VERSION".jar; do
+           "$REPO_ROOT"/frontedge-console/build/libs/frontedge-console-"$VERSION".jar; do
     [ -f "$j" ] && jars="${jars:+$jars }$j"
   done
 
@@ -364,7 +364,7 @@ have zip  || die "need zip"
 
 MODULES=""
 [ "$ONLY" = "all" ] || [ "$ONLY" = "server" ]  && MODULES="frontcache-server"
-[ "$ONLY" = "all" ] || [ "$ONLY" = "console" ] && MODULES="${MODULES:+$MODULES }frontcache-console"
+[ "$ONLY" = "all" ] || [ "$ONLY" = "console" ] && MODULES="${MODULES:+$MODULES }frontedge-console"
 
 RUNTIME_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/fc-runtimes.XXXXXX")"
 trap 'rm -rf "$RUNTIME_ROOT"' EXIT

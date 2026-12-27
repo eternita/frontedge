@@ -23,7 +23,7 @@ import org.frontcache.plugin.PluginContext;
  * filter-mode application's class path, where a plugin shares the core's class loader. It adds what only code
  * built for this exact core may have: a raw property, the cache, the warm-request token.
  *
- * <p>Not part of {@code frontcache-plugin-api}, on purpose: a plugin written against the API cannot rely on any
+ * <p>Not part of {@code frontedge-plugin-api}, on purpose: a plugin written against the API cannot rely on any
  * of this, and a plugin loaded from a plugin directory (a later phase) will never receive it.
  */
 public interface BundledPluginContext extends PluginContext {

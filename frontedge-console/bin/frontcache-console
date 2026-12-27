@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# The launcher's name before 2.18.0, for units and scripts that still call it. Use bin/frontedge-console.
+SCRIPT="${BASH_SOURCE[0]}"
+while [ -h "$SCRIPT" ]; do
+  DIR="$(cd -P "$(dirname "$SCRIPT")" && pwd)"
+  SCRIPT="$(readlink "$SCRIPT")"
+  [[ "$SCRIPT" != /* ]] && SCRIPT="$DIR/$SCRIPT"
+done
+exec "$(cd -P "$(dirname "$SCRIPT")" && pwd)/frontedge-console" "$@"

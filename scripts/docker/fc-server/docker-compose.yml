@@ -42,7 +42,7 @@ services:
   fc-console:
     # opt-in: `docker compose --profile console up -d`
     profiles: ["console"]
-    image: "${FC_IMAGE_CONSOLE:-pavlikovskiy/frontcache-console}:${FC_VERSION:-local}"
+    image: "${FC_IMAGE_CONSOLE:-pavlikovskiy/frontedge-console}:${FC_VERSION:-local}"
     container_name: fc-console
     restart: unless-stopped
     ports:
@@ -55,7 +55,7 @@ services:
       FC_NODES: "${FC_NODES:-http://fc-server:9080/}"
       FC_API_KEY: "${FC_API_KEY:-}"
     volumes:
-      - "${FC_CONSOLE_CONF_DIR:-fc-console-conf}:/opt/frontcache-console/conf"
+      - "${FC_CONSOLE_CONF_DIR:-fc-console-conf}:/opt/frontedge-console/conf"
     depends_on:
       fc-server:
         condition: service_healthy

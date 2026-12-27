@@ -51,8 +51,8 @@ search-challenge | uri~^/search ; client-type:guest ; !cookie-hmac:fc_pass ; rat
 #### Build from source
 
 This repository is the product source as well as its documentation: `frontcache-core` (the engine),
-`frontcache-server` (the standalone proxy), `frontcache-console`, `frontcache-agent`, `frontedge-mcp` (the MCP
-server) and the end-to-end suite `frontcache-tests`. A JDK 25 is the only prerequisite (`node`, when present, also runs the
+`frontcache-server` (the standalone proxy), `frontedge-console`, `frontcache-agent`, `frontedge-mcp` (the MCP
+server) and the end-to-end suite `frontedge-tests`. A JDK 25 is the only prerequisite (`node`, when present, also runs the
 console's JavaScript tests).
 
 ```sh

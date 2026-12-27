@@ -16,7 +16,7 @@
 #
 # Images built (namespace from NS=, or override a name outright):
 #   $NS/frontcache-server:<tag>         Frontcache, plain HTTP on 9080
-#   $NS/frontcache-console:<tag>        console, 7080
+#   $NS/frontedge-console:<tag>         console, 7080 (also tagged $NS/frontcache-console, its name before 2.18.0)
 #   $NS/frontedge-mcp:<tag>             the MCP server, on stdin and stdout - no port
 #
 # The server image used to come in two variants - `<tag>` was nginx + Frontcache on 80/443 and
@@ -29,7 +29,10 @@
 #   NS              registry namespace (default pavlikovskiy; for the planned move to eternita a
 #                   dual-push is just two runs with different NS)
 #   IMAGE_SERVER    full server image name, overriding $NS/frontcache-server
-#   IMAGE_CONSOLE   console image name, overriding $NS/frontcache-console
+#   IMAGE_CONSOLE   console image name, overriding $NS/frontedge-console
+#   IMAGE_CONSOLE_LEGACY
+#                   its name before 2.18.0, which the same image is tagged with too (default
+#                   $NS/frontcache-console; empty for the new name only)
 #   IMAGE_MCP       MCP server image name, overriding $NS/frontedge-mcp
 #   PLATFORMS       push platforms (default linux/amd64,linux/arm64)
 #   NO_BUILD=1      skip ./gradlew dist and use the archives already on disk
@@ -46,7 +49,10 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # ---- configuration -----------------------------------------------------------
 NS="${NS:-pavlikovskiy}"
 IMAGE_SERVER="${IMAGE_SERVER:-$NS/frontcache-server}"
-IMAGE_CONSOLE="${IMAGE_CONSOLE:-$NS/frontcache-console}"
+IMAGE_CONSOLE="${IMAGE_CONSOLE:-$NS/frontedge-console}"
+# The console image's name before 2.18.0: the same image under both, so an existing compose file still finds the release.
+# Empty for the new name only.
+IMAGE_CONSOLE_LEGACY="${IMAGE_CONSOLE_LEGACY-$NS/frontcache-console}"
 IMAGE_MCP="${IMAGE_MCP:-$NS/frontedge-mcp}"
 PLATFORMS="${PLATFORMS:-linux/amd64,linux/arm64}"
 BUILDER="frontcache"          # buildx builder used for multi-platform pushes
@@ -97,7 +103,7 @@ extra_tags() {
 
 # ---- 1. the archives ---------------------------------------------------------
 SERVER_TGZ="$REPO_ROOT/frontcache-server/build/distributions/frontcache-server-$FC_VERSION.tar.gz"
-CONSOLE_TGZ="$REPO_ROOT/frontcache-console/build/distributions/frontcache-console-$FC_VERSION.tar.gz"
+CONSOLE_TGZ="$REPO_ROOT/frontedge-console/build/distributions/frontedge-console-$FC_VERSION.tar.gz"
 MCP_TGZ="$REPO_ROOT/frontedge-mcp/build/distributions/frontedge-mcp-$FC_VERSION.tar.gz"
 
 if [ "${NO_BUILD:-0}" = "1" ]; then
@@ -133,9 +139,9 @@ fi
 STAGE_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/fc-image-ctx.XXXXXX")"
 trap 'rm -rf "$STAGE_ROOT"' EXIT
 
-# build_image <staging-name> <dockerfile-dir> <tarball> <archive-name> <image> <primary-tag> <extra-tags> [target]
+# build_image <staging-name> <dockerfile-dir> <tarball> <archive-name> <image> <primary-tag> <extra-tags> [target] [second-image-name]
 build_image() {
-  local name="$1" srcdir="$2" tarball="$3" archive="$4" image="$5" tag="$6" extras="$7" target="${8:-}"
+  local name="$1" srcdir="$2" tarball="$3" archive="$4" image="$5" tag="$6" extras="$7" target="${8:-}" second="${9:-}"
   local stage="$STAGE_ROOT/$name"
 
   mkdir -p "$stage"
@@ -150,9 +156,10 @@ build_image() {
   [ -n "$target" ] && args+=(--target "$target")
   local t
   for t in $extras; do args+=(-t "$image:$t"); done
+  if [ -n "$second" ]; then for t in "$tag" $extras; do args+=(-t "$second:$t"); done; fi
   args+=("$stage")
 
-  echo ">>> $image:$tag${extras:+ (also: $extras)}"
+  echo ">>> $image:$tag${extras:+ (also: $extras)}${second:+ (and as $second)}"
   if [ "$DRY_RUN" = 1 ]; then
     printf '    docker'; printf ' %q' "${args[@]}"; printf '\n'
   else
@@ -166,8 +173,8 @@ if wanted server; then
 fi
 
 if wanted console; then
-  build_image console "$SCRIPT_DIR/fc-console" "$CONSOLE_TGZ" frontcache-console.tar.gz \
-    "$IMAGE_CONSOLE" "$TAG" "$(extra_tags "$TAG")"
+  build_image console "$SCRIPT_DIR/fc-console" "$CONSOLE_TGZ" frontedge-console.tar.gz \
+    "$IMAGE_CONSOLE" "$TAG" "$(extra_tags "$TAG")" "" "$IMAGE_CONSOLE_LEGACY"
 fi
 
 if wanted mcp; then

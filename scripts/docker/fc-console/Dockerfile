@@ -9,7 +9,7 @@
 #
 # Build context is a staging directory assembled by
 # scripts/docker/build-push-images.sh (this Dockerfile, the entrypoint, and the
-# distribution tarball renamed to frontcache-console.tar.gz).
+# distribution tarball renamed to frontedge-console.tar.gz).
 #
 #   ./scripts/docker/build-push-images.sh 2.5.0 --only console
 ARG FRONTCACHE_VERSION=2.5.0
@@ -27,19 +27,20 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 # ADD auto-extracts a local .tar.gz. The symlink keeps the paths below version-independent.
-ADD frontcache-console.tar.gz /opt/
-RUN test -d "/opt/frontcache-console-${FRONTCACHE_VERSION}" \
-      || { echo "ERROR: archive did not expand to /opt/frontcache-console-${FRONTCACHE_VERSION} - wrong --build-arg FRONTCACHE_VERSION?" >&2; exit 1; } \
- && ln -s "/opt/frontcache-console-${FRONTCACHE_VERSION}" /opt/frontcache-console
+ADD frontedge-console.tar.gz /opt/
+RUN test -d "/opt/frontedge-console-${FRONTCACHE_VERSION}" \
+      || { echo "ERROR: archive did not expand to /opt/frontedge-console-${FRONTCACHE_VERSION} - wrong --build-arg FRONTCACHE_VERSION?" >&2; exit 1; } \
+ && ln -s "/opt/frontedge-console-${FRONTCACHE_VERSION}" /opt/frontedge-console \
+ && ln -s frontedge-console /opt/frontcache-console   # the path before 2.18.0: existing mounts land in the new one
 
 # Read-only copy of the shipped config, outside conf/ so a mount cannot hide it - the
 # entrypoint seeds only what is missing, so an image upgrade can add new files to an
 # existing conf volume.
 RUN mkdir -p /opt/frontcache-defaults \
- && cp -a /opt/frontcache-console/conf /opt/frontcache-defaults/conf
+ && cp -a /opt/frontedge-console/conf /opt/frontcache-defaults/conf
 
 COPY entrypoint.sh /opt/fc-console/entrypoint.sh
-RUN chmod +x /opt/fc-console/entrypoint.sh /opt/frontcache-console/bin/frontcache-console
+RUN chmod +x /opt/fc-console/entrypoint.sh /opt/frontedge-console/bin/frontedge-console
 
 ENV FRONTCACHE_CONSOLE_PORT=7080
 EXPOSE 7080

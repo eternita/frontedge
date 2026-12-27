@@ -34,7 +34,9 @@ $RepoRoot  = (Resolve-Path (Join-Path $ScriptDir '..\..')).Path
 # ---- configuration -----------------------------------------------------------
 $Ns           = if ($env:NS)            { $env:NS }            else { 'pavlikovskiy' }
 $ImageServer  = if ($env:IMAGE_SERVER)  { $env:IMAGE_SERVER }  else { "$Ns/frontcache-server" }
-$ImageConsole = if ($env:IMAGE_CONSOLE) { $env:IMAGE_CONSOLE } else { "$Ns/frontcache-console" }
+$ImageConsole = if ($env:IMAGE_CONSOLE) { $env:IMAGE_CONSOLE } else { "$Ns/frontedge-console" }
+# the console image's name before 2.18.0: the same image under both
+$ImageConsoleLegacy = if ($null -ne $env:IMAGE_CONSOLE_LEGACY) { $env:IMAGE_CONSOLE_LEGACY } else { "$Ns/frontcache-console" }
 $ImageMcp     = if ($env:IMAGE_MCP)     { $env:IMAGE_MCP }     else { "$Ns/frontedge-mcp" }
 $Platforms    = if ($env:PLATFORMS)     { $env:PLATFORMS }     else { 'linux/amd64,linux/arm64' }
 $Builder      = 'frontcache'
@@ -60,7 +62,7 @@ function Get-ExtraTags([string]$t, [string]$suffix = '') {
 
 # ---- 1. the archives ---------------------------------------------------------
 $ServerTgz  = Join-Path $RepoRoot "frontcache-server\build\distributions\frontcache-server-$FcVersion.tar.gz"
-$ConsoleTgz = Join-Path $RepoRoot "frontcache-console\build\distributions\frontcache-console-$FcVersion.tar.gz"
+$ConsoleTgz = Join-Path $RepoRoot "frontedge-console\build\distributions\frontedge-console-$FcVersion.tar.gz"
 $McpTgz     = Join-Path $RepoRoot "frontedge-mcp\build\distributions\frontedge-mcp-$FcVersion.tar.gz"
 
 if ($env:NO_BUILD -eq '1') {
@@ -103,7 +105,7 @@ New-Item -ItemType Directory -Path $StageRoot | Out-Null
 function Build-Image {
     param(
         [string]$Name, [string]$SrcDir, [string]$Tarball, [string]$Archive,
-        [string]$Image, [string]$ImageTag, [string[]]$Extras, [string]$Target = ''
+        [string]$Image, [string]$ImageTag, [string[]]$Extras, [string]$Target = '', [string]$Second = ''
     )
     $stage = Join-Path $StageRoot $Name
     New-Item -ItemType Directory -Path $stage | Out-Null
@@ -117,6 +119,7 @@ function Build-Image {
               '-f', (Join-Path $stage 'Dockerfile'), '-t', "${Image}:${ImageTag}")
     if ($Target) { $dockerArgs += @('--target', $Target) }
     foreach ($t in $Extras) { $dockerArgs += @('-t', "${Image}:${t}") }
+    if ($Second) { foreach ($t in @($ImageTag) + $Extras) { $dockerArgs += @('-t', "${Second}:${t}") } }
     $dockerArgs += $stage
 
     $extraNote = if ($Extras) { " (also: $($Extras -join ', '))" } else { '' }
@@ -137,8 +140,8 @@ try {
     }
     if ($Only -eq 'all' -or $Only -eq 'console') {
         Build-Image -Name 'console' -SrcDir (Join-Path $ScriptDir 'fc-console') `
-            -Tarball $ConsoleTgz -Archive 'frontcache-console.tar.gz' `
-            -Image $ImageConsole -ImageTag $Tag -Extras (Get-ExtraTags $Tag)
+            -Tarball $ConsoleTgz -Archive 'frontedge-console.tar.gz' `
+            -Image $ImageConsole -ImageTag $Tag -Extras (Get-ExtraTags $Tag) -Second $ImageConsoleLegacy
     }
     if ($Only -eq 'all' -or $Only -eq 'mcp') {
         Build-Image -Name 'mcp' -SrcDir (Join-Path $ScriptDir 'fc-mcp') `

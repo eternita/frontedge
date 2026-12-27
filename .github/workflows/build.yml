@@ -60,6 +60,6 @@ jobs:
         with:
           name: e2e-reports
           path: |
-            frontcache-tests/build/reports/
-            frontcache-tests/FRONTCACHE_HOME_*/logs/
+            frontedge-tests/build/reports/
+            frontedge-tests/FRONTCACHE_HOME_*/logs/
           retention-days: 7

@@ -51,7 +51,8 @@ final class PluginConfigs {
 		names.add("frontcache.properties");
 		// who may call the management API: a plugin claiming it as its config could write it through set-config
 		names.add(org.frontcache.management.ManagementKeysFile.FILE_NAME);
-		names.add("frontcache-console.conf");
+		names.add("frontedge-console.conf");
+		names.add("frontcache-console.conf");   // its name before 2.18.0, still read
 		CORE_FILES = java.util.Collections.unmodifiableSet(names);
 	}
 

@@ -6,7 +6,7 @@ import org.gradle.api.tasks.TaskAction
  * Spawns a (long-running) server process and blocks only until it prints its "ready" line, then keeps
  * draining its stdout on a daemon thread so its pipe buffer never fills and hangs it mid-test.
  *
- * Shared by the two e2e suites - frontcache-tests (Community) and frontcache-pro-tests (the same
+ * Shared by the two e2e suites - frontedge-tests (Community) and frontcache-pro-tests (the same
  * topology with the Pro jars) - which is why it is here and not in either build script.
  */
 class ExecWait extends DefaultTask {

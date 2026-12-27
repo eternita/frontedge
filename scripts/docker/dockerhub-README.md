@@ -67,9 +67,9 @@ webapp and the engine are up.
 
 ## Console
 
-`pavlikovskiy/frontcache-console` — realtime stats and cache management on 7080. The console can
+`pavlikovskiy/frontedge-console` — realtime stats and cache management on 7080. The console can
 authenticate (a login page, one user), but **the config this image renders sets no login**, so the
-container runs unauthenticated unless you mount a `frontcache-console.conf` with `user`/`password`.
+container runs unauthenticated unless you mount a `frontedge-console.conf` with `user`/`password`.
 It can invalidate cache across a fleet; keep it on loopback either way.
 
 A `HEALTHCHECK` GETs `/login` — the one path served without a credential, so it works whether or not
@@ -85,7 +85,7 @@ https://github.com/eternita/frontedge/blob/main/docs/mcp.md
 
 Frontcache is licensed under the Apache License 2.0. Each image carries the distribution's `LICENSE`,
 `NOTICE` and `THIRD-PARTY-NOTICES.txt` under `/opt/frontcache-server/` (server),
-`/opt/frontcache-console/` (console) and `/opt/frontedge-mcp/` (MCP server). The base image, `eclipse-temurin`, and the packages it installs
+`/opt/frontedge-console/` (console) and `/opt/frontedge-mcp/` (MCP server). The base image, `eclipse-temurin`, and the packages it installs
 are under their own licenses.
 
 Frontcache Pro — the cache warmer, the cluster view, and (since 2.12.0) console users with roles,
