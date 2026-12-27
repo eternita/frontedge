@@ -46,7 +46,7 @@ Then ask the agent to list your edges. `enforcedBy: node` means that the node it
 
 `--allow invalidate,config` offers the tools that remove cached pages and write rule files. The key needs the same
 scopes. Everything else - the tools, the switches, other clients, troubleshooting - is in
-https://github.com/eternita/frontcache/blob/main/docs/mcp.md
+https://github.com/eternita/frontedge/blob/main/docs/mcp.md
 
 ---
 

@@ -60,7 +60,7 @@ longer caches at all).
 
 - **A prefix stopped being cached** (its hit share went to 0, `cacheable` still): the origin stopped telling the node to
   cache it. Ask the origin directly - not through the edge - for one of its pages and read the
-  [cache headers](https://raw.githubusercontent.com/eternita/frontcache/main/docs/http-headers.md):
+  [cache headers](https://raw.githubusercontent.com/eternita/frontedge/main/docs/http-headers.md):
   `curl -sS -D - -o /dev/null http://<origin>/<path> | grep -i '^x-frontcache-component'`. No
   `x-frontcache-component-maxage` is the answer.
 - **A prefix went `direct`**: a pattern in `dynamic-urls.conf` now matches it (`get-dynamic-urls`), or the requests are
@@ -88,7 +88,7 @@ longer caches at all).
 | memory tier too small | L1 evictions climbing, misses on the paths the origin marks `cache-level` L1 | raise `maxElementsInMemory` in `conf/fc-l1-ehcache-config.xml` - a count of entries, and heap: check `heap_pct` first; a restart applies it |
 | the origin stopped asking to be cached | no `x-frontcache-component-maxage` on a prefix | an origin fix - not a Frontcache change |
 | a new uncached path | `direct` rose on a prefix | the `dynamic-urls.conf` pattern, if the path should be cached; a change with its own yes |
-| cache-busting queries | many query strings per path | the origin's links; a `rate:` with `count-if=miss` ([rate-limit-howto.md §4.12](https://raw.githubusercontent.com/eternita/frontcache/main/docs/rate-limit-howto.md)) for a client that does it on purpose |
+| cache-busting queries | many query strings per path | the origin's links; a `rate:` with `count-if=miss` ([rate-limit-howto.md §4.12](https://raw.githubusercontent.com/eternita/frontedge/main/docs/rate-limit-howto.md)) for a client that does it on purpose |
 | a crawler | one client type's misses | [crawler-on-the-origin.md](crawler-on-the-origin.md) |
 
 Report the cause with its numbers - both hours' ratios for the prefix, the tier shares - and the file, node and time

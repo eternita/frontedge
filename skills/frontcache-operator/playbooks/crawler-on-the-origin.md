@@ -65,12 +65,12 @@ not know it, so it is cached and limited like a person. `get-bots` shows the rul
 | a real search engine, classified `guest` | unrecognised: it gets the visitors' cache lifetime and none of the bot rules |
 | a real crawler, classified `bot`, most of its requests origin calls | the long tail; a cache lifetime for bots, or a crawl rate |
 | a claimed search engine outside its ranges | an impostor - a scraper borrowing a name the site welcomes |
-| one network, many addresses, a browser's user agent and no crawler name | a scraper; [guard-getting-started.md §4.5](https://raw.githubusercontent.com/eternita/frontcache/main/docs/guard-getting-started.md) tells a library wearing a browser's name from a browser |
+| one network, many addresses, a browser's user agent and no crawler name | a scraper; [guard-getting-started.md §4.5](https://raw.githubusercontent.com/eternita/frontedge/main/docs/guard-getting-started.md) tells a library wearing a browser's name from a browser |
 
 ## What to propose - the mildest first
 
 **1. Classify it** (`bots.conf`). A `bot` gets the cache lifetime the origin sets for bots
-(`x-frontcache-component-maxage: bot:30d, guest:1d` - [http-headers.md](https://raw.githubusercontent.com/eternita/frontcache/main/docs/http-headers.md)),
+(`x-frontcache-component-maxage: bot:30d, guest:1d` - [http-headers.md](https://raw.githubusercontent.com/eternita/frontedge/main/docs/http-headers.md)),
 which is often the whole fix: the long tail is served from the cache for a month. It changes no answer the crawler
 gets. Counted first, classifying nobody:
 

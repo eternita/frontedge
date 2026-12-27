@@ -237,7 +237,7 @@ configure([project(':frontcache-plugin-api'), project(':frontcache-plugin-testki
 					description = project.name == 'frontedge-mcp'
 						? 'The Frontcache management API as MCP tools, over stdio (jar and binary distribution)'
 						: 'Web page/fragment cache with server side includes'
-					url = 'https://github.com/eternita/frontcache'
+					url = 'https://github.com/eternita/frontedge'
 					licenses {
 						license {
 							name = rootProject.pomLicense.name
@@ -260,9 +260,9 @@ configure([project(':frontcache-plugin-api'), project(':frontcache-plugin-testki
 						}
 					}
 					scm {
-						connection = 'scm:git:git://github.com/eternita/frontcache.git'
-						developerConnection = 'scm:git:ssh://github.com:eternita/frontcache.git'
-						url = 'https://github.com/eternita/frontcache/tree/master'
+						connection = 'scm:git:git://github.com/eternita/frontedge.git'
+						developerConnection = 'scm:git:ssh://github.com:eternita/frontedge.git'
+						url = 'https://github.com/eternita/frontedge/tree/main'
 					}
 				}
 			}
@@ -1086,7 +1086,7 @@ configure([project(':frontcache-server'), project(':frontcache-console'), projec
 					pom {
 						name = "${project.group}:frontcache-console-classes"
 						description = 'Frontcache console classes - the API a console plugin compiles against'
-						url = 'https://github.com/eternita/frontcache'
+						url = 'https://github.com/eternita/frontedge'
 						licenses {
 							license {
 								name = rootProject.pomLicense.name
@@ -1142,7 +1142,7 @@ configure([project(':frontcache-server'), project(':frontcache-console'), projec
 					description = project.name == 'frontcache-server'
 						? 'Frontcache standalone server - reverse-proxy page fragment cache (binary distribution)'
 						: 'Frontcache console - realtime stats and cache management UI (binary distribution)'
-					url = 'https://github.com/eternita/frontcache'
+					url = 'https://github.com/eternita/frontedge'
 					licenses {
 						license {
 							name = rootProject.pomLicense.name
@@ -1151,9 +1151,9 @@ configure([project(':frontcache-server'), project(':frontcache-console'), projec
 						}
 					}
 					scm {
-						connection = 'scm:git:git://github.com/eternita/frontcache.git'
-						developerConnection = 'scm:git:ssh://github.com:eternita/frontcache.git'
-						url = 'https://github.com/eternita/frontcache/tree/master'
+						connection = 'scm:git:git://github.com/eternita/frontedge.git'
+						developerConnection = 'scm:git:ssh://github.com:eternita/frontedge.git'
+						url = 'https://github.com/eternita/frontedge/tree/main'
 					}
 				}
 			}

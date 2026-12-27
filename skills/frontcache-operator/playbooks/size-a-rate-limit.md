@@ -66,7 +66,7 @@ awk -v l="$L" '$1 > l { a++; r += $1 - l } END { printf "limit %d per window: %d
 
 That count is a lower bound (it counts each address's busiest window only). Choose `L` above the busiest client that
 must pass, with headroom for a browser opening tabs and a page loading its parts at once
-([rate-limit-howto.md §7](https://raw.githubusercontent.com/eternita/frontcache/main/docs/rate-limit-howto.md)).
+([rate-limit-howto.md §7](https://raw.githubusercontent.com/eternita/frontedge/main/docs/rate-limit-howto.md)).
 
 ## What to propose
 
@@ -91,7 +91,7 @@ dropping `| dry-run` - is a second change with a second yes; once it refuses, ea
 address the rule counted (`search-limit#<address>`), the node's own resolution - compare a few with the client column
 to confirm step 1.
 
-Rules of thumb from [rate-limit-howto.md](https://raw.githubusercontent.com/eternita/frontcache/main/docs/rate-limit-howto.md):
+Rules of thumb from [rate-limit-howto.md](https://raw.githubusercontent.com/eternita/frontedge/main/docs/rate-limit-howto.md):
 answer `429`, not `403`; a short window catches bursts, a long one a steady drain; a client rotating through a network
 is counted with `key=prefix` (2.16.0); a crawler is better shaped with `pace:` than policed with `rate:`
 ([crawler-on-the-origin.md](crawler-on-the-origin.md)).

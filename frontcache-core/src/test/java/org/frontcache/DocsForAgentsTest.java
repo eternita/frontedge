@@ -83,7 +83,7 @@ public class DocsForAgentsTest {
 	private static final File ROOT = new File("..");
 	private static final File LLMS_TXT = new File(ROOT, "llms.txt");
 
-	private static final String RAW_MAIN = "https://raw.githubusercontent.com/eternita/frontcache/main/";
+	private static final String RAW_MAIN = "https://raw.githubusercontent.com/eternita/frontedge/main/";
 
 	private static final File SKILL = new File(ROOT, "skills/frontcache-operator");
 	private static final File ACTIONS_MD = new File(SKILL, "actions.md");
@@ -216,6 +216,17 @@ public class DocsForAgentsTest {
 		}
 	}
 
+	/** The repository was eternita/frontcache: an old link would pass the checks here as another repository's. */
+	@Test
+	public void nothingLinksTheRepositoryByItsFormerName() throws Exception {
+		Pattern former = Pattern.compile("eternita/frontcache(?![-\\w])");
+		List<File> files = new ArrayList<File>(skillFiles());
+		files.add(LLMS_TXT);
+		for (File file : files)
+			assertTrue(ROOT.toPath().relativize(file.toPath()) + " links eternita/frontcache, which is eternita/frontedge now",
+					!former.matcher(read(file)).find());
+	}
+
 	@Test
 	public void everyLinkOfTheSkillResolves() throws Exception {
 		for (File file : skillFiles()) {
@@ -228,7 +239,7 @@ public class DocsForAgentsTest {
 					assertTrue(where + ", which is not a file of the checkout", new File(ROOT, path).isFile());
 				} else if (url.startsWith("https://")) {
 					assertTrue(where + " - a link to this repository's docs is a raw main URL, so a copied skill keeps it",
-							!url.contains("eternita/frontcache/"));
+							!url.contains("eternita/frontedge/"));
 				} else {
 					String path = url.replaceFirst("#.*$", "");
 					assertTrue(where + ", which does not resolve beside it",
@@ -398,7 +409,7 @@ public class DocsForAgentsTest {
 				paths.add(url.substring(RAW_MAIN.length()));
 			else
 				assertTrue("a link into this repository must be " + RAW_MAIN + "<path>, not " + url,
-						!url.contains("eternita/frontcache/") && url.startsWith("https://"));
+						!url.contains("eternita/frontedge/") && url.startsWith("https://"));
 		}
 		return paths;
 	}

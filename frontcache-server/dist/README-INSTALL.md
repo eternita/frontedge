@@ -149,4 +149,4 @@ Console (realtime stats, cache management) ships separately as `frontcache-conso
 License: Apache-2.0 - see LICENSE, NOTICE and THIRD-PARTY-NOTICES.txt in this bundle.
 Frontcache Pro (the cache warmer, the cluster view and, to come, RBAC, SSO and an audit log) is
 available under a commercial license: https://www.eternita.co/frontcache-license.html
-Docs: https://github.com/eternita/frontcache/wiki
+Docs: https://github.com/eternita/frontedge/blob/main/docs/doc-index.md

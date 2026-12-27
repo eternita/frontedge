@@ -66,6 +66,11 @@ The runnable examples (the Edge Supply demo store and its tutorial, the nginx fr
 they consume the published artifacts, exactly as an application would.
 
 
+#### The repository name
+
+This repository is `eternita/frontedge`, formerly `eternita/frontcache`. The product, its artifacts and its
+container images are still called Frontcache.
+
 #### License
 
 Frontcache is licensed under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE) for the

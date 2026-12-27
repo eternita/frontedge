@@ -12,9 +12,9 @@ Page-fragment cache and reverse proxy. Put it in front of a web app in any langu
 page fragments, stitches together `<fc:include url="..."/>` markers (concurrently), and adds
 circuit breaking and fallbacks.
 
-- Docs: https://github.com/eternita/frontcache
+- Docs: https://github.com/eternita/frontedge
 - Examples: https://github.com/eternita/edge-examples
-- Install guide: https://github.com/eternita/frontcache/blob/master/docs/install-guide.md
+- Install guide: https://github.com/eternita/frontedge/blob/main/docs/install-guide.md
 
 ## Run it
 
@@ -46,7 +46,7 @@ Multi-arch (`linux/amd64`, `linux/arm64`). Pin an exact version.
 > is what `-slim` was, so **`-p 80:80` no longer works** — publish 9080 instead, and put your own
 > front door in front. Any tag you already pinned is untouched; nothing was deleted or rewritten.
 > If you pin `-slim`, move to the plain tag: 2.6.0 is the last release published under it.
-> Details: https://github.com/eternita/frontcache/blob/master/docs/docker.md
+> Details: https://github.com/eternita/frontedge/blob/main/docs/docker.md
 
 ## Configuration
 
@@ -79,7 +79,7 @@ a login is configured.
 
 `pavlikovskiy/frontedge-mcp` (since 2.17.0) — the management API as tools for an AI agent. Your MCP client starts it;
 it opens no port and only reads unless you allow more:
-https://github.com/eternita/frontcache/blob/main/docs/mcp.md
+https://github.com/eternita/frontedge/blob/main/docs/mcp.md
 
 ## License
 

@@ -30,7 +30,7 @@
 				<hr>
 				<footer>
 					<p>
-						<a href="https://github.com/eternita/frontcache/wiki/Console-UI" target="_blank">Online documentation about Frontcache Console</a>
+						<a href="https://github.com/eternita/frontedge/blob/main/docs/console-dashboards.md" target="_blank">Online documentation about Frontcache Console</a>
 					</p>
 
 				</footer>

@@ -67,7 +67,7 @@ Its `condition` says which kind of answer follows. Read the matching part of the
 | `challenge` | `challenge-result` entries | how the visitor answered the challenge |
 
 And always `trustedProxy`: **true means the refused address is one of the node's trusted proxies - everyone behind it
-was refused.** That is a proxy configuration problem ([guard-getting-started.md §5.1](https://raw.githubusercontent.com/eternita/frontcache/main/docs/guard-getting-started.md)),
+was refused.** That is a proxy configuration problem ([guard-getting-started.md §5.1](https://raw.githubusercontent.com/eternita/frontedge/main/docs/guard-getting-started.md)),
 and urgent.
 
 ## What to tell the person

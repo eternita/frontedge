@@ -4,7 +4,7 @@ Each node writes its own logs under `FRONTCACHE_HOME/logs/`. Rolled archives sit
 (`frontcache-requests-<yyyy-MM-dd>.log.zip` with the shipped `conf/fc-logback.xml`): read them with `unzip -p` or
 `zcat` into a program, never printed into the conversation. Columns are **positional and appended, never inserted** (except the
 `bots.conf` rule, inserted in 2.10.0), so a node of an older release has fewer columns at the end. The full field list
-is the [log-analytics README](https://raw.githubusercontent.com/eternita/frontcache/main/log-analytics/README.md#parsed-fields).
+is the [log-analytics README](https://raw.githubusercontent.com/eternita/frontedge/main/log-analytics/README.md#parsed-fields).
 
 | file | holds |
 |---|---|
@@ -80,9 +80,9 @@ awk -F'"' '{ split($11, s, " "); r = $10; sub(/#.*/, "", r); n[r " " s[1]]++ } E
   logs/frontcache-failed-requests.log | sort -rn | head -20
 ```
 
-**Networks, not addresses.** [`log-analytics/search-cidr.sh`](https://raw.githubusercontent.com/eternita/frontcache/main/log-analytics/search-cidr.sh)
+**Networks, not addresses.** [`log-analytics/search-cidr.sh`](https://raw.githubusercontent.com/eternita/frontedge/main/log-analytics/search-cidr.sh)
 counts the lines matching a regex by `/24` (IPv6 `/64`) and prints the busiest blocks with their share, address count
-and top user agent - pass the log as its last argument; [search-cidr-howto.md](https://raw.githubusercontent.com/eternita/frontcache/main/docs/search-cidr-howto.md)
+and top user agent - pass the log as its last argument; [search-cidr-howto.md](https://raw.githubusercontent.com/eternita/frontedge/main/docs/search-cidr-howto.md)
 explains its output. Like the idioms below it takes the **leftmost** entry of the client-address column, which a client
 writes; a rule matches the trusted-proxy one. They agree when every line has the same number of hops (one trusted
 proxy in front of the node) - check that before an address or a block from a log goes into a rule:

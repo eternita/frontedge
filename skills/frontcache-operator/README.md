@@ -21,8 +21,8 @@ node only on your explicit yes, a new refusing rule goes in as `| dry-run`, and 
 For Claude Code, copy the directory into your skills:
 
 ```bash
-git clone --depth 1 https://github.com/eternita/frontcache.git
-cp -r frontcache/skills/frontcache-operator ~/.claude/skills/
+git clone --depth 1 https://github.com/eternita/frontedge.git
+cp -r frontedge/skills/frontcache-operator ~/.claude/skills/
 ```
 
 Any other agent: point it at `SKILL.md`, or at the raw files - every link between them is relative, and every link to
@@ -36,7 +36,7 @@ export FRONTCACHE_API_KEY=...                                          # a key w
 ```
 
 Give it a key of its own that can only read - a line in each node's `conf/management-keys.conf` (2.17.0) - and the node
-refuses every change whatever the agent does; [docs/mcp.md](https://raw.githubusercontent.com/eternita/frontcache/main/docs/mcp.md)
+refuses every change whatever the agent does; [docs/mcp.md](https://raw.githubusercontent.com/eternita/frontedge/main/docs/mcp.md)
 shows how to make one. The node's `front-cache.api-key` can change everything.
 
 An agent without a shell uses the same management API through the MCP server described there.

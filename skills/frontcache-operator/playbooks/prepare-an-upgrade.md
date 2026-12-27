@@ -10,7 +10,7 @@ command you run on a node.
 
 - **The target release.** Never assume the newest; ask, and check it exists in the release-notes index.
 - **How the nodes are installed** - container image, archive or installer, or the servlet filter inside their Java
-  application ([install-guide.md](https://raw.githubusercontent.com/eternita/frontcache/main/docs/install-guide.md)
+  application ([install-guide.md](https://raw.githubusercontent.com/eternita/frontedge/main/docs/install-guide.md)
   has an upgrade and a rollback for each).
 - **What reads the nodes' output**: the console (and its release), a log pipeline that parses the logs by position
   (the `log-analytics` stack, a SIEM), Prometheus alerts on Frontcache's series, plugins the nodes run.
@@ -30,9 +30,9 @@ the container image's tag, or the core jar in the server's war -
 starting point to plan from: the oldest node decides what every rule may use until the last one is upgraded.
 
 **1. Every note between the oldest release and the target.** The
-[release-notes index](https://raw.githubusercontent.com/eternita/frontcache/main/docs/release-notes/README.md) has one
+[release-notes index](https://raw.githubusercontent.com/eternita/frontedge/main/docs/release-notes/README.md) has one
 row per release with *Do you have to do anything?*, and its *Upgrading across several releases* section; each note is
-`https://raw.githubusercontent.com/eternita/frontcache/main/docs/release-notes/<version>.md`. Read every note **after**
+`https://raw.githubusercontent.com/eternita/frontedge/main/docs/release-notes/<version>.md`. Read every note **after**
 the oldest node's release up to and including the target - whole, in order: each release's grace periods are written
 against the one before it, and nothing supports skipping one blind. From each, keep what applies to this fleet:
 

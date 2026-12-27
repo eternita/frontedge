@@ -18,7 +18,7 @@ This skill is a set of files - read the one a step needs, when it needs it:
 |---|---|
 | [actions.md](actions.md) | before calling an action you have not called in this conversation: what it reads or changes, its parameters, what its answer means |
 | [logs.md](logs.md) | before reading or aggregating a log: the columns by position, and the `awk` that reads them |
-| [Guard and bots grammar](https://raw.githubusercontent.com/eternita/frontcache/main/docs/guard-grammar.md) | **whole**, before writing or reading any rule - never write a rule from memory of nginx, Cloudflare or ModSecurity; the syntax differs |
+| [Guard and bots grammar](https://raw.githubusercontent.com/eternita/frontedge/main/docs/guard-grammar.md) | **whole**, before writing or reading any rule - never write a rule from memory of nginx, Cloudflare or ModSecurity; the syntax differs |
 | [playbooks/](playbooks/) | the one that matches the question (below) |
 
 ## What to ask the person first
@@ -68,7 +68,7 @@ rules below stay the same.
   `curl` and the key.
 - The logs are not behind a tool. Where a playbook reads one, you still need a shell on the node or a copy of the file.
 
-How a person sets it up: [the MCP server](https://raw.githubusercontent.com/eternita/frontcache/main/docs/mcp.md).
+How a person sets it up: [the MCP server](https://raw.githubusercontent.com/eternita/frontedge/main/docs/mcp.md).
 
 ## The rules
 
