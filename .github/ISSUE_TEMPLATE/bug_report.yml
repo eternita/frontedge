@@ -1,0 +1,70 @@
+name: Bug report
+description: Something does not work the way it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Issues are public.** Remove API keys, cookies and visitors' IP addresses from everything you paste.
+
+        Found a security problem? Do not report it here. Use the [contact form](https://www.eternita.co/#contact) instead.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release you run. As of 2.17.0 a node reports it as `version` in its `get-node-stats` answer.
+      placeholder: 2.17.0
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Where is the problem?
+      options:
+        - Standalone server
+        - Web filter (inside a Java web app)
+        - Console
+        - MCP server
+        - Agent library
+        - Plugin API or testkit
+        - Installer or container image
+        - Documentation
+        - Something else, or not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The shortest way to see it. A `curl` command and the response headers help a lot.
+      placeholder: |
+        1. Start a node with the config below
+        2. Run `curl -i http://localhost:9080/...`
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Relevant config
+      description: The lines that matter from `frontcache.properties`, `guard-rules.conf` or `bots.conf`, without keys or secrets.
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log lines
+      description: From `error.log`, `frontcache-failed-requests.log` or the console, without visitors' IP addresses.
+      render: text
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, Java version, and what sits in front of the node (nginx, a load balancer, a CDN).
+      placeholder: Ubuntu 24.04, Java 25, behind nginx

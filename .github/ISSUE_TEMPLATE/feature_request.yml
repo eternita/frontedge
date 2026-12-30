@@ -1,0 +1,33 @@
+name: Feature request
+description: Suggest something new, or a change to how something works
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Could a plugin do it? See [edge-plugins](https://github.com/eternita/edge-plugins) for the template and examples.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: What you are trying to do, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to happen?
+      description: If it involves configuration, show how you would like to write it.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What have you tried or considered?
+      description: Workarounds, other tools, or other ways to design it.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Would you like to work on it?
+      options:
+        - label: I would like to open a pull request for this, once we agree on the approach

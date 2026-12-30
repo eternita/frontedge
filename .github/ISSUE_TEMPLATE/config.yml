@@ -1,0 +1,15 @@
+# Blank issues stay on, for questions and anything the forms do not fit.
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://www.eternita.co/#contact
+    about: Report a vulnerability privately. Please do not open a public issue.
+  - name: Documentation
+    url: https://github.com/eternita/frontedge/blob/main/docs/doc-index.md
+    about: Guides for installing, caching, guard rules and running a node.
+  - name: Plugins
+    url: https://github.com/eternita/edge-plugins/issues
+    about: Problems with the plugin template or the example plugins.
+  - name: Examples and demo store
+    url: https://github.com/eternita/edge-examples/issues
+    about: Problems with the runnable examples.
