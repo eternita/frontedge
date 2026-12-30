@@ -1,13 +1,15 @@
-# Contributing to Frontcache
+# Contributing to FrontEdge
 
 Bug reports, documentation fixes and code are all welcome. This page covers how to report a problem, build the
 project and get a change merged.
+
+Everyone taking part is expected to follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Reporting a bug
 
 Open an [issue](https://github.com/eternita/frontedge/issues) with:
 
-- the Frontcache version, and how it runs: filter, standalone server or container;
+- the FrontEdge version, and how it runs: filter, standalone server or container;
 - what you did, what you expected and what happened;
 - the relevant config lines (`frontcache.properties`, `guard-rules.conf`, `bots.conf`) and log lines.
 
@@ -16,7 +18,7 @@ Open an [issue](https://github.com/eternita/frontedge/issues) with:
 ### Security problems
 
 Do not put the details of a vulnerability in a public issue or pull request. Send them through the contact form at
-[www.eternita.co](https://www.eternita.co/#contact) instead. What Frontcache does and does not protect is described
+[www.eternita.co](https://www.eternita.co/#contact) instead. What FrontEdge does and does not protect is described
 in [docs/security.md](docs/security.md).
 
 ## Before you write code
@@ -76,6 +78,6 @@ before you submit it.
 
 ## License of contributions
 
-Frontcache is licensed under the [Apache License 2.0](LICENSE), and contributions are accepted under the same license.
+FrontEdge is licensed under the [Apache License 2.0](LICENSE), and contributions are accepted under the same license.
 Submit only work that you have the right to contribute, and point out any third-party code in it so that it can be
 listed in [NOTICE](NOTICE).
