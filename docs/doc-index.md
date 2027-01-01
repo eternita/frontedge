@@ -22,6 +22,7 @@
 | **...from a Java app** | [JSP tags](jsp-tags.md) — `fc:component` and `fc:include`, the tag form of those headers                            |
 | **...for a grid or a list** | [Include combining](include-combining.md) — batch the fragments one page is missing into a single origin call |
 | **Stop one loud client** | [Rate limiting how-to](rate-limit-howto.md) — per-IP `rate:` rules step by step, with the behaviour of each scenario spelled out |
+| **Try a rule first** | [Replay how-to](guard-replay-howto.md) — a rules file run over last week's request log, and a rate limit sized from it |
 | **Survive a bad origin** | [Resilience command flow](resilience-command-flow.md) — how every origin call is circuit-broken, and what serves a fallback |
 | **Lock it down** | [Security](security.md) — the api key, what replaced the management port, and the blast radius                  |
 | **Put it behind nginx** | [Front door](https://github.com/eternita/edge-examples/tree/main/front-door) — nginx on 80/443 in front of Frontcache, as containers or on a VM                 |

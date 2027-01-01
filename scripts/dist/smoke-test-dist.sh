@@ -67,6 +67,27 @@ tcp_check() {
   (exec 3<>"/dev/tcp/127.0.0.1/$port" && exec 3>&-) 2>/dev/null
 }
 
+# guard-replay and guard-suggest on a three-line request log: what they print is their report and nothing else.
+# smoke-test-runtime-bundles.sh has a copy (it runs alone inside a container).
+#   rule_lab_check <launcher> <directory to write in>
+rule_lab_check() {
+  local launcher="$1" dir="$2/rule-lab" i
+  mkdir -p "$dir"
+  for i in 1 2 3; do
+    printf '2026-12-31T10:00:0%s,000+0000 id-%s example.com GET success toplevel cacheable from-cache 0 100 "https://www.example.com/search?q=%s" "203.0.113.7" fc-1 guest "default" "curl/8.4.0" "guest" "-" "-" "203.0.113.7" 200\n' "$i" "$i" "$i"
+  done > "$dir/frontcache-requests.log"
+  echo 'loud | uri~^/search ; rate:1/10m | reject:429' > "$dir/rules.conf"
+
+  "$launcher" guard-replay --rules "$dir/rules.conf" --log "$dir" --json > "$dir/replay.json" 2> "$dir/replay.err" \
+    || { cat "$dir/replay.err"; return 1; }
+  [ "$(head -c 1 "$dir/replay.json")" = "{" ] && grep -q '"matched" : 2' "$dir/replay.json" \
+    || { echo "guard-replay:"; cat "$dir/replay.json"; return 1; }
+
+  "$launcher" guard-suggest --log "$dir" --match 'uri~^/search' --window 10m > "$dir/suggest.txt" 2> "$dir/suggest.err" \
+    || { cat "$dir/suggest.err"; return 1; }
+  grep -q '^suggested | .* | dry-run$' "$dir/suggest.txt" || { echo "guard-suggest:"; cat "$dir/suggest.txt"; return 1; }
+}
+
 unpack() {
   local zip="$1"
   [ -f "$zip" ] || fail "archive not found: $zip  (run ./gradlew dist first)"
@@ -81,6 +102,11 @@ if [ "$WHAT" = "all" ] || [ "$WHAT" = "server" ]; then
 
   [ -x "$HOME_DIR/server/bin/frontcache" ] || fail "server/bin/frontcache is not executable in the archive"
   [ -x "$HOME_DIR/bin/frontcache" ]        || fail "bin/frontcache is not executable in the archive"
+
+  # the launcher's commands: the war's libraries unpacked, no server, and their output alone on stdout
+  echo ">>> running guard-replay and guard-suggest"
+  rule_lab_check "$HOME_DIR/bin/frontcache" "$TMP" || fail "a rule lab command did not answer as expected"
+  [ ! -d "$HOME_DIR/FRONTCACHE_HOME/logs" ] || fail "a command wrote under FRONTCACHE_HOME"
 
   echo ">>> starting the standalone server on :$SERVER_PORT"
   FRONTCACHE_HTTP_PORT="$SERVER_PORT" "$HOME_DIR/bin/frontcache" > "$TMP/server.log" 2>&1 &

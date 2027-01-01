@@ -49,6 +49,22 @@ if [ "${1:-}" = "--_inner" ]; then
     launcher="$root/bin/frontedge-console"; portvar="FRONTCACHE_CONSOLE_PORT"
   fi
 
+  # The launcher's commands on the embedded runtime: a module jlink left out fails here, on the one path that needs it.
+  # smoke-test-dist.sh's rule_lab_check, which this cannot source from inside a container.
+  if [ "$module" = "frontedge-server" ]; then
+    lab="$workdir/rule-lab"; mkdir -p "$lab"
+    for i in 1 2 3; do
+      printf '2026-12-31T10:00:0%s,000+0000 id-%s example.com GET success toplevel cacheable from-cache 0 100 "https://www.example.com/search?q=%s" "203.0.113.7" fc-1 guest "default" "curl/8.4.0" "guest" "-" "-" "203.0.113.7" 200\n' "$i" "$i" "$i"
+    done > "$lab/frontcache-requests.log"
+    echo 'loud | uri~^/search ; rate:1/10m | reject:429' > "$lab/rules.conf"
+    env -i HOME="$HOME" PATH=/usr/bin:/bin "$launcher" guard-replay --rules "$lab/rules.conf" --log "$lab" --json \
+      > "$lab/replay.json" 2> "$lab/err" && grep -q '"matched" : 2' "$lab/replay.json" \
+      || { echo "INNER-FAIL: guard-replay on the embedded runtime"; cat "$lab/err" "$lab/replay.json"; exit 1; }
+    env -i HOME="$HOME" PATH=/usr/bin:/bin "$launcher" guard-suggest --log "$lab" --match 'uri~^/search' --window 10m \
+      > "$lab/suggest.txt" 2> "$lab/err" && grep -q '^suggested | .* | dry-run$' "$lab/suggest.txt" \
+      || { echo "INNER-FAIL: guard-suggest on the embedded runtime"; cat "$lab/err" "$lab/suggest.txt"; exit 1; }
+  fi
+
   # env -i is the crux: no PATH-inherited java, and critically no JAVA_HOME, so if the
   # launcher did not pick the bundled runtime nothing would start at all.
   env -i HOME="$HOME" PATH=/usr/bin:/bin "$portvar=$port" "$launcher" > "$workdir/out.log" 2>&1 &

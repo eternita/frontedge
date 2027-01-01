@@ -23,6 +23,7 @@ import java.util.List;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.frontcache.FCConfig;
+import org.frontcache.guard.PredicateUndecided;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -157,6 +158,8 @@ public class ClientIpResolver {
 		try {
 			InetAddress peer = parseAddress(request.getRemoteAddr());
 			return (null != peer) && isTrusted(peer);
+		} catch (PredicateUndecided e) {
+			throw e; // not in the log being replayed - which is not "absent"
 		} catch (Exception e) {
 			return false; // recycled request, or an address we cannot parse - not trusted
 		}
@@ -188,6 +191,8 @@ public class ClientIpResolver {
 
 			return canonical((null != forwarded) ? forwarded : peer);
 
+		} catch (PredicateUndecided e) {
+			throw e; // not in the log being replayed - which is not "absent"
 		} catch (Exception e) {
 			// recycled request (async include resolved after the response completed), or anything
 			// else unexpected - undecidable, so the caller does not meter this request

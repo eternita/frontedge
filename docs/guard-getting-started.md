@@ -440,7 +440,7 @@ impostor-platform    | request-type:toplevel ; ua~Windows NT ; header:Sec-CH-UA-
 - **`like bot`** gives an impostor the bot cache profile, which is what it is.
 
 Then look before acting: `frontcache_visitor_requests_total{type="impostor"}` is the share of
-pages the type took, and the request log's last column names it. **If the type is most of
+pages the type took, and the request log's `visitor-type` column names it. **If the type is most of
 your traffic, something in front of the node strips the headers** — a proxy or CDN that
 forwards only the headers it knows — and the rules must go until it does not. When the
 count looks right, a guard rule decides what an impostor gets, dry run first:
@@ -530,7 +530,7 @@ tool-pace       | client-type:tool ; uri~^/(search|catalog) | pace:6/1m else rej
 Then look before acting: `get-node-stats` (`tlsFingerprint`) and
 `frontcache_tls_fingerprint_requests_total{state}` count each request's fingerprint as
 `present`, `absent`, `untrusted` (sent by a peer that is not a trusted proxy — dropped) or
-`malformed` (dropped), and the request log's last column is the fingerprint itself. **One
+`malformed` (dropped), and the request log's `tls-fingerprint` column is the fingerprint itself. **One
 value across all your traffic means a TLS-terminating hop in front of the fingerprinting one**;
 `untrusted` growing means the node is reachable around its proxy. The top values of that
 column for the rows that came 300 times a minute are the fingerprints worth listing.
@@ -1052,6 +1052,17 @@ Size it with `dry-run` first (§6), always.
 
 ## 6. Roll a rule out safely
 
+**Before it is on any node, try it on the traffic you already had.** As of 2.18.0 `guard-replay` runs a candidate file
+over a node's request log and says, per rule, what it would have done and whom it would newly refuse
+([guard-replay-howto.md](guard-replay-howto.md)):
+
+```bash
+./bin/frontcache guard-replay --rules new-guard-rules.conf --log FRONTCACHE_HOME/logs --days 7
+```
+
+Seconds instead of days - and **not instead of the dry run**. The log is traffic under the old rules, it holds no cookie and
+no header but the user agent, and no plugin runs. Replay, then dry run, then enforce.
+
 Append `| dry-run` and the rule watches without acting:
 
 ```
@@ -1183,7 +1194,7 @@ is the whole of debugging a 429. A **trap** (§4.4) records its address the same
 included (`"honeypot:dry-run#203.0.113.7"`). A Kibana pipeline aggregating on `reason` should split it
 on `#` so the by-rule panels keep counting rules rather than one term per client.
 
-As of 2.14.0 **`frontcache-requests.log` names the rules too**, in its last column, on every request they matched:
+As of 2.14.0 **`frontcache-requests.log` names the rules too**, in its `guard` column, on every request they matched:
 `"<rule>:<disposition>"`, comma separated when several did, `"-"` when none - `dry-run`, `allowed` (an `allow` rule
 ended evaluation), `rejected`, `redirected`, `challenged`. A request a rule answered has a line there as well, so one
 file shows a rule's whole catch beside the rest of the traffic: before switching a dry-run rule on, watch what it would
@@ -1194,6 +1205,9 @@ tail -f logs/frontcache-requests.log | grep -E '[",]presence-gate:'
 ```
 
 An include logged by the page that pulled it reads `"-"`: the guard ran for the page.
+
+As of 2.18.0 each line of that log ends with **the address the rules used** - the resolved one, where the client-IP column is
+whatever header arrived first - and **the response's status**.
 
 **Metrics** — with `front-cache.metrics.export` on
 ([console-dashboards.md](console-dashboards.md)), every guard rule is a series, so "is this

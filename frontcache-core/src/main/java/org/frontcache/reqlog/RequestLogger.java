@@ -37,7 +37,7 @@ import org.slf4j.LoggerFactory;
  *  cacheable_flag - true/1 if request is run through FrontCache engine (e.g. GET method, text data). false/0 - otherwise (request forwarded to origin)
  *  dynamic_flag{1|0} - true if origin has been requested. false/0 - otherwise (it's cacheable & cached).
  *
- *	log-timestamp request-id    domain   http-method   is-fallback-error{success|error}   request-type {toplevel|include|include-async}   is-cacheable{cacheable|direct}   is-cached{dynamic|from-cache|dynamic-soft|plugin:<id>|rejected|redirected|challenged}     runtime-millis    datalength-bytes   url   client-IP    frontcache-ID    client-type{bot|guest}    client-type-rule    user-agent    visitor-type    guard    tls-fingerprint
+ *	log-timestamp request-id    domain   http-method   is-fallback-error{success|error}   request-type {toplevel|include|include-async}   is-cacheable{cacheable|direct}   is-cached{dynamic|from-cache|dynamic-soft|plugin:<id>|rejected|redirected|challenged}     runtime-millis    datalength-bytes   url   client-IP    frontcache-ID    client-type{bot|guest}    client-type-rule    user-agent    visitor-type    guard    tls-fingerprint    resolved-address    status
  *
  *  EXAMPLE
  *  2016-06-03T15:06:35,092-0600 1649b11f-8acf-4718-8e0b-abdcf7356212 example.com GET success toplevel cacheable from-cache 0 50874 "http://myfc.example.com:8080/en/coin_definition-1_Thaler-Silver-Kingdom_of_Prussia_(1701_1918)-c_sK.GJAIx4AAAEvnTTi7NnT.htm" 0:0:0:0:0:0:0:1 front-cache-local-1 guest
@@ -84,6 +84,24 @@ import org.slf4j.LoggerFactory;
  *  guard column on this log, after the visitor type on the failed-requests log (see {@link #appendTlsFingerprint}).
  *  Never a value the node dropped (an untrusted peer's, a malformed one), and never on an include logged under its
  *  page's context. Never in the trace header.
+ *
+ *  <b>resolved-address</b> and <b>status</b> (2.18.0) are appended after it, <b>on this log only</b> - they are what
+ *  makes a line replayable ({@code guard-replay}), and the failed-requests log is not what is replayed:
+ *  <ul>
+ *  <li>{@code resolved-address}, quoted: what {@code client-ip:} rules matched and {@code rate:} counted
+ *      ({@code RequestContext.getResolvedClientIP()}). The client-IP column is the first forwarding header present,
+ *      whoever wrote it, so the two differ exactly when a client forges one. {@code -} when the node resolved none -
+ *      <b>and on an include logged under its page's context</b>: the guard never saw that fragment, which is how a
+ *      reader tells it from an include that came back into the engine as a request of its own.</li>
+ *  <li>{@code status}, bare, as the failed-requests log writes it: the status of the response - the one the guard
+ *      answered with, on a line for a request it answered. {@code -} where it is not known when the line is written (a
+ *      member of a combined include).</li>
+ *  </ul>
+ *
+ *  2026-12-31T09:14:02,118-0600 55ba8287-cedd-43b6-ae47-357292664cb3 example.com GET success toplevel cacheable from-cache 0 50874 "https://www.example.com/index.htm" "203.0.113.7" front-cache-local-1 guest "default" "Mozilla/5.0 …" "guest" "-" "-" "203.0.113.7" 200
+ *
+ *  <b>{@link RequestLogLine} reads these lines back</b> and is held to this class by a round trip
+ *  ({@code RequestLogLineTest}): a column added here fails that test until the reader knows it.
  *
  */
 public class RequestLogger {
@@ -196,6 +214,7 @@ public class RequestLogger {
 			appendVisitorType(sb, context);
 			appendGuard(sb, context);
 			appendTlsFingerprint(sb, context);
+			appendReplayable(sb, context, status);
 			logger.trace(sb.toString());
 		}
 		return;
@@ -269,7 +288,7 @@ public class RequestLogger {
 	 * The visitor type - the leaf ({@code customer}) of the root the client-type column keeps logging, the same value
 	 * when bots.conf declares no type - after the user-agent of every line that has a client-type column: the request
 	 * line, the plugin-served line, the guard line, the fallback lines and the trace header. It is the LAST token of
-	 * each of them except on the request log, where the guard column follows it (2.14.0, {@link #appendGuard}). Appended, never inserted
+	 * each of them except on the request log, where the guard column and the later ones follow it (2.14.0, {@link #appendGuard}). Appended, never inserted
 	 * (the 2.7.0 contract): on the failed-requests log the columns after the user-agent differ by line kind - a guard
 	 * line ends {@code "<reason>" <status>}, a fallback line {@code "<reason>"}, a failed plugin-served line
 	 * {@code "plugin:<id>" <status>} - so it goes after whatever a line's trailing columns are, and a consumer reading
@@ -283,7 +302,7 @@ public class RequestLogger {
 
 	/**
 	 * The guard column - {@link RequestContext#getGuardSummary}, {@code -} when no rule matched or the guard did not
-	 * run - as the LAST token of every line of the request log: the request line, the plugin-served line and the
+	 * run - on every line of the request log: the request line, the plugin-served line and the
 	 * guard line {@link #logGuardedRequest} writes there. Appended after the visitor type (the 2.7.0 contract), and
 	 * on the request log only: the failed-requests copies end at the visitor type, as a consumer of that file reads
 	 * them, and its guard lines name the rule as their reason already. Never in the trace header - any client can
@@ -308,8 +327,8 @@ public class RequestLogger {
 
 	/**
 	 * The tls-fingerprint column (2.16.0) - the visitor's JA4 as the node resolved it, {@code -} when it has none - as
-	 * the LAST token of every line of both logs: after the guard column here, after the visitor type on the
-	 * failed-requests log. Appended, never inserted (the 2.7.0 contract). Only a {@code PRESENT} value is ever written
+	 * the last token of every line of the failed-requests log, after the visitor type, and after the guard column on the
+	 * request log (where {@link #appendReplayable} follows since 2.18.0). Appended, never inserted (the 2.7.0 contract). Only a {@code PRESENT} value is ever written
 	 * ({@link RequestContext#getTlsFingerprint}): a header from an untrusted peer or a malformed one was dropped before
 	 * anything read it. Quoted, like the columns before it; a JA4 holds no quote or space. Not in the trace header.
 	 */
@@ -317,6 +336,21 @@ public class RequestLogger {
 
 		String fingerprint = context.getTlsFingerprint();
 		sb.append(SEPARATOR).append("\"").append((null != fingerprint) ? fingerprint : "-").append("\"");
+	}
+
+	/**
+	 * The two columns that make a line replayable (2.18.0) - the address the guard used, then the response's status - as
+	 * the last tokens of every line of the request log, and of that log only. See the class comment for what each is and
+	 * when it is {@code -}. Appended, never inserted (the 2.7.0 contract).
+	 */
+	private static void appendReplayable(StringBuilder sb, RequestContext context, int status) {
+
+		String address = context.isLoggedForPage() ? null : context.getResolvedClientIP();
+		sb.append(SEPARATOR).append("\"").append((null != address) ? address : "-").append("\"").append(SEPARATOR);
+		if (0 < status)
+			sb.append(status);
+		else
+			sb.append('-');
 	}
 
 	/**
@@ -328,6 +362,15 @@ public class RequestLogger {
 	 * @param lengthBytes - content length in bytes.
 	 */
 	public static void logRequest(String url, boolean isCacheable, boolean isCached, long runtimeMillis, long lengthBytes, RequestContext context) {
+		logRequest(url, isCacheable, isCached, runtimeMillis, lengthBytes, 0, context);
+	}
+
+	/**
+	 * @param status the response's status (2.18.0) - passed in, because the line is written before the response is, and
+	 *               off the request thread for an include, where HttpServletResponse is not safe to touch. 0 or less when
+	 *               the caller does not know it: the column reads {@code -}
+	 */
+	public static void logRequest(String url, boolean isCacheable, boolean isCached, long runtimeMillis, long lengthBytes, int status, RequestContext context) {
 
 		runtimeMillis += heldMillis(context);
 		StringBuilder sb4file = new StringBuilder();
@@ -362,6 +405,7 @@ public class RequestLogger {
 		appendVisitorType(sb4file, context);
 		appendGuard(sb4file, context);
 		appendTlsFingerprint(sb4file, context);
+		appendReplayable(sb4file, context, status);
 		logger.trace(sb4file.toString());
 
 		// the same line, as an event for a plugin that observes requests (sampled; top-level requests only)
@@ -417,6 +461,7 @@ public class RequestLogger {
 		appendVisitorType(sb, context);
 		appendGuard(sb, context);
 		appendTlsFingerprint(sb, context);
+		appendReplayable(sb, context, status);
 		logger.trace(sb.toString());
 
 		CoreEvents.requestCompleted(context, false, answeredBy, runtimeMillis, lengthBytes);

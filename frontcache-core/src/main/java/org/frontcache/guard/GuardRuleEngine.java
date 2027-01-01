@@ -88,9 +88,47 @@ public class GuardRuleEngine {
 	// front-cache.guard-rules.delay.enabled, read at load: false - every pace: serves at once
 	private volatile boolean paceEnabled = true;
 
+	// a replay's: the file to run instead of the home's, and what each rule becomes before it is bound; null on a node
+	private final String replayedRules;
+	private final java.util.function.UnaryOperator<GuardRule> prepare;
+
+	// who serves a challenge provider - the started plugins on a node
+	private final java.util.function.Function<String, PluginEndpoints.Challenge> challenges;
+
 	public GuardRuleEngine(int maxRequestURILength) {
+		this(maxRequestURILength, null, java.util.function.UnaryOperator.identity(), PluginEndpoints::challenge);
+	}
+
+	private GuardRuleEngine(int maxRequestURILength, String replayedRules, java.util.function.UnaryOperator<GuardRule> prepare,
+			java.util.function.Function<String, PluginEndpoints.Challenge> challenges) {
 		this.maxRequestURILength = maxRequestURILength;
+		this.replayedRules = replayedRules;
+		this.prepare = prepare;
+		this.challenges = challenges;
 		load();
+	}
+
+	/**
+	 * An engine over a candidate file, for {@code guard-replay}: loaded as the home's file is - the same parser, the same
+	 * checks, its counters bound - whatever {@code front-cache.guard-rules.enabled} says. <b>It binds process-wide
+	 * counters, so it is for a JVM that serves nothing</b>; where an engine runs, {@link #validate} is the check of a file.
+	 *
+	 * @param prepare    what each rule, the built-in ones included, becomes before its counters are bound - a rule of the
+	 *                   same name, action and flags
+	 * @param challenges who serves a challenge provider - no plugin is started in such a JVM
+	 */
+	public static GuardRuleEngine forReplay(int maxRequestURILength, String rules,
+			java.util.function.UnaryOperator<GuardRule> prepare,
+			java.util.function.Function<String, PluginEndpoints.Challenge> challenges)
+	{
+		if (null != org.frontcache.FrontCacheEngine.existingInstance())
+			throw new IllegalStateException("a Frontcache engine runs in this JVM");
+		return new GuardRuleEngine(maxRequestURILength, rules, prepare, challenges);
+	}
+
+	/** @return what the last load skipped or could not read, as it was logged; empty when the whole file loaded */
+	public List<String> getLoadProblems() {
+		return Collections.unmodifiableList(loadProblems);
 	}
 
 	/**
@@ -123,9 +161,10 @@ public class GuardRuleEngine {
 
 		List<GuardRule> loaded = new ArrayList<GuardRule>();
 
-		loaded.addAll(buildInRules());
+		for (GuardRule builtIn : buildInRules())
+			loaded.add(prepare.apply(builtIn));
 
-		if (Boolean.parseBoolean(FCConfig.getProperty("front-cache.guard-rules.enabled", "true")))
+		if (null != replayedRules || Boolean.parseBoolean(FCConfig.getProperty("front-cache.guard-rules.enabled", "true")))
 			loaded.addAll(loadConfiguredRules());
 		else
 			logger.info("Guard rules from " + GUARD_RULES_CONFIG_FILE + " are disabled (front-cache.guard-rules.enabled=false); built-in rules stay active");
@@ -408,7 +447,9 @@ public class GuardRuleEngine {
 
 		InputStream is = null;
 		try {
-			is = FCConfig.getConfigInputStream(GUARD_RULES_CONFIG_FILE);
+			is = (null != replayedRules)
+					? new java.io.ByteArrayInputStream(replayedRules.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+					: FCConfig.getConfigInputStream(GUARD_RULES_CONFIG_FILE);
 		} catch (Throwable e) {
 			// the file is optional - FCConfig.getConfigInputStream() throws when it is absent
 			logger.info("No " + GUARD_RULES_CONFIG_FILE + " found - only built-in guard rules are active");
@@ -435,6 +476,7 @@ public class GuardRuleEngine {
 				try {
 					GuardRule rule = parser.parse(trimmed);
 					checkNoSelfRedirect(rule);
+					rule = prepare.apply(rule);
 					// counters are bound here, not by the parser: validate() and the portal parse a file to check it, and
 					// binding there would rebuild a live bucket the candidate file changes
 					rule.bindCounters();
@@ -743,7 +785,7 @@ public class GuardRuleEngine {
 				// '!cookie-hmac:' would otherwise build).
 				if (!isChallengeable(context))
 					continue;
-				challenge = PluginEndpoints.challenge(action.getProvider());
+				challenge = challenges.apply(action.getProvider());
 				if (null != challenge && holdsPass(context, challenge))
 					continue;
 			}
@@ -858,6 +900,16 @@ public class GuardRuleEngine {
 		if (GuardAction.Type.REDIRECT != action.getType())
 			return null;
 
+		try {
+			return expandedTarget(rule, action, context);
+		} catch (PredicateUndecided e) {
+			// a replayed request (guard-replay) whose log line names no host or scheme to build its URL of
+			return action.getTarget();
+		}
+	}
+
+	private String expandedTarget(GuardRule rule, GuardAction action, RequestContext context)
+	{
 		String expanded = action.resolveTarget(context);
 		String resolvedTarget = sanitizeTarget(rule, expanded);
 

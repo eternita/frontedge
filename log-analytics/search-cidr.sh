@@ -6,7 +6,7 @@
 # Log format (org.frontcache.reqlog.RequestLogger):
 #   ts req-id domain method success|error req-type cacheable|direct dynamic|from-cache|... \
 #   runtime-ms length-bytes "url" "client-ip" fc-id bot|guest "client-type-rule" "user-agent" \
-#   "visitor-type" "guard"
+#   "visitor-type" "guard" "tls-fingerprint" "resolved-address" status
 #
 # guard (2.14.0) names the guard rules that matched, e.g. "presence-gate:dry-run" or "listed:rejected" - a request
 # a rule answered has a request-log line since 2.14.0 - so './search-cidr.sh "[\",]listed:"' ranks the prefixes a rule

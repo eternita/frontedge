@@ -185,7 +185,7 @@ a time budget and switched off when it misses it. The template and examples are 
 | console, *Guard Rules* | the rules each edge parsed, in evaluation order, with a hit count — a zero means shadowed or never matched |
 | console, realtime Guard card | arrivals and what became of them: passed, plugin, rejected, challenged, slowed |
 | `logs/frontcache-failed-requests.log` | one line per request a rule answered, with the rule name and status; a rate rule or trap adds the counted address (`ip-flood#203.0.113.7`) |
-| `logs/frontcache-requests.log` | the rules each request matched, in its last-but-one column, and its visitor type |
+| `logs/frontcache-requests.log` | the rules each request matched, its visitor type, and - since 2.18.0 - the address the rules used and the status answered |
 | `/fc-metrics` | `frontcache_guard_requests_total{outcome}`, `frontcache_guard_actions_total{name,result}`, `frontcache_visitor_requests_total{type}` — never labelled by address |
 
 The [log-analytics example](../log-analytics) indexes the logs into Elasticsearch + Kibana, with a

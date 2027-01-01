@@ -15,25 +15,19 @@
  */
 package org.frontcache.guard;
 
-import java.io.BufferedInputStream;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.zip.GZIPInputStream;
-import java.util.zip.ZipInputStream;
 
 import org.frontcache.FCConfig;
+import org.frontcache.reqlog.LogFiles;
+import org.frontcache.reqlog.LogLineTokens;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -177,7 +171,7 @@ public final class GuardLogSearch {
 		List<LogFile> files = new ArrayList<>();
 		for (FailedRequestsLog.Source source : sources) {
 			String name = source.file().getName();
-			boolean compressed = name.endsWith(".zip") || name.endsWith(".gz");
+			boolean compressed = LogFiles.isCompressed(name);
 			long size = source.file().length();
 			if (null != scanner.stopped) {
 				files.add(new LogFile(name, size, compressed, source.active(), 0, false, null));
@@ -190,7 +184,7 @@ public final class GuardLogSearch {
 			long before = scanner.scanned;
 			String error = null;
 			boolean complete;
-			try (InputStream in = open(source)) {
+			try (InputStream in = LogFiles.open(source.file())) {
 				complete = scanner.scan(in);
 			} catch (IOException | RuntimeException e) {
 				complete = false;
@@ -206,57 +200,6 @@ public final class GuardLogSearch {
 		}
 		entries.sort(Comparator.comparingLong(GuardJournalEntry::time).reversed());
 		return new Result(day.toString(), SEARCHED, null, files, scanner.scanned, limit, scanner.stopped, entries);
-	}
-
-	private static InputStream open(FailedRequestsLog.Source source) throws IOException {
-		String name = source.file().getName();
-		InputStream file = new BufferedInputStream(new FileInputStream(source.file()), 64 * 1024);
-		try {
-			if (name.endsWith(".gz"))
-				return new GZIPInputStream(file, 64 * 1024);
-			if (name.endsWith(".zip")) {
-				ZipInputStream zip = new ZipInputStream(file);
-				if (null == zip.getNextEntry())
-					throw new IOException("an empty archive");
-				return new ZipEntries(zip);
-			}
-			return file;
-		} catch (IOException | RuntimeException e) {
-			file.close();
-			throw e;
-		}
-	}
-
-	/** Every entry of a zip, read as one stream - logback writes one, but a hand-made archive may hold more. */
-	private static final class ZipEntries extends InputStream {
-
-		private final ZipInputStream zip;
-
-		ZipEntries(ZipInputStream zip) {
-			this.zip = zip;
-		}
-
-		@Override
-		public int read() throws IOException {
-			byte[] one = new byte[1];
-			return (-1 == read(one, 0, 1)) ? -1 : (one[0] & 0xff);
-		}
-
-		@Override
-		public int read(byte[] buffer, int offset, int length) throws IOException {
-			while (true) {
-				int read = zip.read(buffer, offset, length);
-				if (-1 != read)
-					return read;
-				if (null == zip.getNextEntry())
-					return -1;
-			}
-		}
-
-		@Override
-		public void close() throws IOException {
-			zip.close();
-		}
 	}
 
 	/** Reads lines as bytes and keeps the ones whose second column is the id. */
@@ -338,27 +281,48 @@ public final class GuardLogSearch {
 		}
 	}
 
-	/** {@code RequestLogger}'s timestamp - {@code 2026-12-18T14:03:12,118-0600}. */
-	private static final DateTimeFormatter LOG_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss,SSSZ");
-
 	/** @return a log line's time as millis, 0 when it is not one */
 	static long parseTime(String text) {
-		try {
-			return OffsetDateTime.parse(text, LOG_TIME).toInstant().toEpochMilli();
-		} catch (DateTimeParseException e) {
-			return 0;
-		}
+		return LogLineTokens.parseTime(text);
 	}
 
+	/** What tells a fingerprint from a visitor type: a JA4 is three parts, a visitor type's name has no {@code _}. */
+	private static final Pattern FINGERPRINT = Pattern.compile("-|[0-9a-z]+_[0-9a-z]+_[0-9a-z]+");
+	private static final Pattern VISITOR_TYPE = Pattern.compile("-|[a-z][a-z0-9-]{0,31}");
+
 	/**
-	 * The columns after the ten unquoted ones: {@code "url" "client-ip" frontcache-id client-type "client-type-rule"
-	 * "user-agent" "reason" [status] ["visitor-type"] ["tls-fingerprint"]} - a guard line and a failed plugin-served line
-	 * have the status, a fallback line has none, and a line older than 2.13.0 / 2.16.0 lacks the last two. The URL and
-	 * the user agent are written unescaped, so both are matched lazily and the tail strictly: a quote in a user agent can
-	 * only misplace the columns of its own line.
+	 * The columns after the user agent - {@code "reason" [status] ["visitor-type"] ["tls-fingerprint"]}: a guard line and
+	 * a failed plugin-served line have the status, a fallback line has none, and a line older than 2.13.0 / 2.16.0 lacks
+	 * the last two. Read from the right ({@link LogLineTokens}), the newest shape that fits first, so what a client wrote
+	 * in its user agent stays in the user agent.
 	 */
-	private static final Pattern TAIL = Pattern.compile(
-			"\"(.*?)\" \"([^\"]*)\" (\\S+) (\\S+) \"([^\"]*)\" \"(.*?)\" \"([^\"]*)\"(?: (\\d+))?(?: \"([^\"]*)\")?(?: \"([^\"]*)\")?");
+	private record Tail(String userAgent, String reason, int status, String visitorType, String fingerprint) {
+
+		static Tail of(LogLineTokens tokens) {
+			for (int trailing = 2; 0 <= trailing; trailing--) {
+				Tail tail = of(tokens, 2 == trailing, 1 <= trailing);
+				if (null != tail)
+					return tail;
+			}
+			return null;
+		}
+
+		private static Tail of(LogLineTokens tokens, boolean hasFingerprint, boolean hasVisitorType) {
+			LogLineTokens.Right right = tokens.fromRight();
+			String fingerprint = hasFingerprint ? right.quoted() : null;
+			if (hasFingerprint && (null == fingerprint || !FINGERPRINT.matcher(fingerprint).matches()))
+				return null;
+			String visitorType = hasVisitorType ? right.quoted() : null;
+			if (hasVisitorType && (null == visitorType || !VISITOR_TYPE.matcher(visitorType).matches()))
+				return null;
+			String status = right.bare();
+			String reason = right.quoted();
+			String userAgent = right.userAgent();
+			if (null == reason || null == userAgent)
+				return null;
+			return new Tail(userAgent, reason, (null != status) ? (int) number(status) : 0, visitorType, fingerprint);
+		}
+	}
 
 	private static final Pattern SCHEME = Pattern.compile("^[A-Za-z][A-Za-z0-9+.-]*://");
 
@@ -375,37 +339,31 @@ public final class GuardLogSearch {
 	 * @return the entry, or null when the line has not the ten leading columns of one
 	 */
 	public static GuardJournalEntry parse(String line) {
-		String[] head = new String[10];
-		int at = 0;
-		for (int i = 0; i < head.length; i++) {
-			int space = line.indexOf(' ', at);
-			if (-1 == space)
-				return null;
-			head[i] = line.substring(at, space);
-			at = space + 1;
-		}
-		String disposition = head[7];
+		LogLineTokens tokens = LogLineTokens.of(line);
+		if (null == tokens)
+			return null;
+		String disposition = tokens.head(7);
 		String kind = switch (disposition) {
 			case "rejected", "redirected", "challenged" -> GuardJournalEntry.ANSWER;
 			case "dry-run" -> GuardJournalEntry.DRY_RUN;
 			default -> GuardJournalEntry.FAILED;
 		};
-		long held = GuardJournalEntry.FAILED.equals(kind) ? 0 : number(head[8]);
+		long held = GuardJournalEntry.FAILED.equals(kind) ? 0 : number(tokens.head(8));
 
 		String url = null, clientIp = null, clientType = null, clientTypeRule = null, userAgent = null, reason = null;
 		String visitorType = null, tls = null;
 		int status = 0;
-		Matcher tail = TAIL.matcher(line.substring(at));
-		if (tail.matches()) {
-			url = tail.group(1);
-			clientIp = dash(tail.group(2));
-			clientType = dash(tail.group(4));
-			clientTypeRule = dash(tail.group(5));
-			userAgent = dash(tail.group(6));
-			reason = tail.group(7);
-			status = (null != tail.group(8)) ? (int) number(tail.group(8)) : 0;
-			visitorType = dash(tail.group(9));
-			tls = dash(tail.group(10));
+		Tail tail = tokens.hasQuotedColumns() ? Tail.of(tokens) : null;
+		if (null != tail) {
+			url = tokens.url();
+			clientIp = LogLineTokens.dash(tokens.clientIp());
+			clientType = LogLineTokens.dash(tokens.clientType());
+			clientTypeRule = LogLineTokens.dash(tokens.clientTypeRule());
+			userAgent = LogLineTokens.dash(tail.userAgent());
+			reason = tail.reason();
+			status = tail.status();
+			visitorType = LogLineTokens.dash(tail.visitorType());
+			tls = LogLineTokens.dash(tail.fingerprint());
 		}
 
 		String rule = null;
@@ -424,7 +382,7 @@ public final class GuardLogSearch {
 						: parts[0];
 		}
 
-		String host = head[2];
+		String host = tokens.head(2);
 		String path = null;
 		if (null != url) {
 			String rest = SCHEME.matcher(url).replaceFirst("");
@@ -445,7 +403,7 @@ public final class GuardLogSearch {
 				path = "/";
 		}
 
-		return new GuardJournalEntry(parseTime(head[0]), kind, head[1], head[5], address, dash(head[3]), host, path,
+		return new GuardJournalEntry(parseTime(tokens.head(0)), kind, tokens.head(1), tokens.head(5), address, LogLineTokens.dash(tokens.head(3)), host, path,
 				rule, disposition, status, held, null, outcome, null, clientType, clientTypeRule, visitorType,
 				cap(userAgent, GuardJournal.MAX_USER_AGENT), tls, false);
 	}
@@ -456,11 +414,6 @@ public final class GuardLogSearch {
 		} catch (NumberFormatException e) {
 			return 0;
 		}
-	}
-
-	/** The log writes {@code -} - and {@code null}, for a value the request never had - where there is none. */
-	private static String dash(String value) {
-		return (null == value || "-".equals(value) || "null".equals(value) || value.isEmpty()) ? null : value;
 	}
 
 	private static String cap(String value, int max) {

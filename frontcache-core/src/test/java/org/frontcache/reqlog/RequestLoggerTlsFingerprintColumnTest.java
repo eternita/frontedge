@@ -43,8 +43,8 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 
 /**
- * The tls-fingerprint column (2.16.0): the visitor's JA4 as the node resolved it, appended as the last token of every
- * line of both logs - after the guard column on the request log, after the visitor type on the failed-requests log -
+ * The tls-fingerprint column (2.16.0): the visitor's JA4 as the node resolved it, on every line of both logs - after the
+ * guard column on the request log, the last token, after the visitor type, on the failed-requests log -
  * so the columns a consumer reads by position stay where they were. It is how an operator finds the fingerprints worth
  * listing: the top values of the column for the rows that came 300 times a minute.
  */
@@ -92,7 +92,7 @@ public class RequestLoggerTlsFingerprintColumnTest {
 	}
 
 	@Test
-	public void theRequestLineEndsWithTheFingerprint() {
+	public void theRequestLineHasTheFingerprintAfterTheGuardColumn() {
 		RequestLogger.logRequest(URL, true, true, 1, 50874, fingerprinted(State.PRESENT, CHROME));
 
 		List<String> columns = onlyLine(requestAppender);

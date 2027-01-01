@@ -67,10 +67,14 @@ public class RequestLoggerClientTypeRuleTest {
 	static final int VISITOR_TYPE = BASE_LINE_COLUMNS + 1;
 	/** the request line's guard column (2.14.0), after the visitor type */
 	static final int GUARD = BASE_LINE_COLUMNS + 2;
-	/** the request line's last column (2.16.0): the TLS fingerprint */
+	/** the request line's TLS fingerprint (2.16.0), after the guard column */
 	static final int TLS_FINGERPRINT = BASE_LINE_COLUMNS + 3;
-	/** the request line: the base line, then the visitor type, the guard column and the TLS fingerprint */
-	static final int REQUEST_LINE_COLUMNS = BASE_LINE_COLUMNS + 3;
+	/** the request line's resolved address (2.18.0), after the TLS fingerprint */
+	static final int RESOLVED_ADDRESS = BASE_LINE_COLUMNS + 4;
+	/** the request line's last column (2.18.0): the response's status */
+	static final int STATUS = BASE_LINE_COLUMNS + 5;
+	/** the request line: the base line, then visitor type, guard, TLS fingerprint, resolved address and status */
+	static final int REQUEST_LINE_COLUMNS = BASE_LINE_COLUMNS + 5;
 
 	private static final String BINGBOT =
 			"Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)";

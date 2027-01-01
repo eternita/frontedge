@@ -8,6 +8,7 @@
 | **Understand security** | [Security concepts](docs/security-concept.md) — classification, guard rules, verdicts, unforgeable evidence                                                                                                 |
 | **Understand cache**  | [Cache concepts](docs/cache-concept.md) — fragment caching, request lifecycle, ...                                                                                                                          |
 | **Bot Management**    | [Guard rules](docs/guard-getting-started.md) — reject junk traffic and rate-limit one loud client before either costs anything                                                                              |
+| **Try a rule first**  | [Replay how-to](docs/guard-replay-howto.md) — a guard rules file run over last week's request log, and a rate limit sized from it                                                                              |
 | **Operate it with an agent** | [Operator skill](skills/frontcache-operator/) — playbooks an AI agent follows: why a visitor was refused, a dropped hit ratio, sizing a rate limit, a crawler on the origin, an upgrade
 | **Connect an agent**  | [MCP server](docs/mcp.md) — ask Claude Code, Gemini CLI or any other MCP client about your nodes; read-only unless you allow more
 | **Install it**        | [Downloads](docs/downloads.md) — [Install guide](docs/install-guide.md) — library, archive, installer script, or container                                                                                  |

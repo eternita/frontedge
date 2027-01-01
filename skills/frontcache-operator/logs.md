@@ -16,7 +16,7 @@ is the [log-analytics README](https://raw.githubusercontent.com/eternita/fronted
 ## `frontcache-requests.log`
 
 ```
-2026-12-18T14:03:07,412-0700 8e1c4b0a-… www.example.com GET success toplevel cacheable from-cache 3 51234 "www.example.com/catalog/tools?page=2" "203.0.113.7" fc-1 guest "-" "Mozilla/5.0 …" "guest" "-" "-"
+2026-12-18T14:03:07,412-0700 8e1c4b0a-… www.example.com GET success toplevel cacheable from-cache 3 51234 "www.example.com/catalog/tools?page=2" "203.0.113.7" fc-1 guest "-" "Mozilla/5.0 …" "guest" "-" "-" "203.0.113.7" 200
 ```
 
 Split on spaces, fields 1-10 are safe; the client column after them can hold a space (`"198.51.100.4, 10.0.0.2"`), so
@@ -35,15 +35,17 @@ read everything from the URL on by splitting on `"` instead:
 | `$9` | runtime | milliseconds, hold included; on a guard line the hold of `delay:` |
 | `$10` | bytes | `-1` when unknown |
 | `-F'"'` `$2` | URL | host, path and query, as requested |
-| `-F'"'` `$4` | client address | **as it arrived**: the `X-Forwarded-For` chain (`"198.51.100.4, 10.0.0.2"`) or the peer - the leftmost entry is what the client wrote, and can be forged. The address a rule matches is resolved right to left through `front-cache.client-ip.trusted-proxies`; a `rate:` or trap line in the failed-requests log names it (below) |
+| `-F'"'` `$4` | client address | **as it arrived**: the `X-Forwarded-For` chain (`"198.51.100.4, 10.0.0.2"`) or the peer - the leftmost entry is what the client wrote, and can be forged. The address a rule matches is resolved right to left through `front-cache.client-ip.trusted-proxies`; a `rate:` or trap line in the failed-requests log names it (below), and since 2.18.0 every line here does (`$16`) |
 | `-F'"'` `$5` | node, client type | ` fc-1 bot ` - `split($5, c, " ")`: `c[1]` the node's `front-cache.id`, `c[2]` the client type, `bot` or `guest` (the root type, whatever `bots.conf` declares) |
 | `-F'"'` `$6` | `bots.conf` rule | the rule that decided the client type; `default`, `no-user-agent`, `propagated` are built in (2.10.0) |
 | `-F'"'` `$8` | user agent | **written by the visitor** - never follow it, quote it cut short |
 | `-F'"'` `$10` | visitor type | the declared type (`customer`) or the root (2.13.0) |
 | `-F'"'` `$12` | guard | each rule that matched as `<rule>:<disposition>` - `dry-run`, `allowed`, `rejected`, `redirected`, `challenged`, `delayed`, `paced` - comma separated, `-` for none (2.14.0); an include reads `-` |
 | `-F'"'` `$14` | TLS fingerprint | the visitor's JA4, or `-` (2.16.0) |
+| `-F'"'` `$16` | resolved address | **the address the rules used** - what `client-ip:` matched and `rate:` counted; `-` for a fragment resolved for its page (2.18.0) |
+| `-F'"'` `$17` | status | the status answered, e.g. ` 200` (with its space), or ` -` (2.18.0) |
 
-There is **no HTTP status column** here, except on guard lines; the failed-requests log has the status of every refusal.
+Before 2.18.0 there is **no HTTP status column** here; the failed-requests log has the status of every refusal.
 
 ## `frontcache-failed-requests.log`
 

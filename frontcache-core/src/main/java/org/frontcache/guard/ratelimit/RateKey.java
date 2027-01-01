@@ -24,6 +24,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.frontcache.core.RequestContext;
 import org.frontcache.core.TlsFingerprint;
 import org.frontcache.guard.GuardConfigException;
+import org.frontcache.guard.PredicateUndecided;
 
 /**
  * What a {@code rate:} counter or a {@code pace:} schedule counts a request by - its {@code key=} (2.16.0):
@@ -263,6 +264,8 @@ public final class RateKey {
 			return null;
 		try {
 			return request.getHeader(name);
+		} catch (PredicateUndecided e) {
+			throw e; // not in the log being replayed - which is not "absent"
 		} catch (Exception e) {
 			return null; // recycled request - undecidable, as absent
 		}

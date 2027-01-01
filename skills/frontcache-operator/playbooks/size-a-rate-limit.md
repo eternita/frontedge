@@ -25,6 +25,17 @@ per-address limit refuses the whole site at once. Ask the person for the setting
 client column ([logs.md](../logs.md#networks-not-addresses)): one hop count on every line, and the leftmost entry is the
 address the rule will count.
 
+**On a 2.18.0 node, or with a 2.18.0 server bundle and a copy of the node's `conf/` and `logs/`, one command does steps 2
+to 4** - with the node's own counters, and by visitor type. It reads and changes nothing:
+
+```bash
+./bin/frontcache guard-suggest --log FRONTCACHE_HOME/logs --days 7 --match 'uri~^/search' --window 10s,1m
+```
+
+Read its table with the person; the limit in the rule it ends with is a guess and says so. `guard-replay` then tries the
+whole file ([guard-replay-howto.md](https://raw.githubusercontent.com/eternita/frontedge/main/docs/guard-replay-howto.md)).
+Without it, by hand:
+
 **2. The busiest window of each address**, on **each node's own** log (the limit is per node, so is the count) - here
 a 10-second window over a path, client requests only:
 
