@@ -8,7 +8,10 @@
  *
  *   timestamp request-id domain http-method {success|error} {toplevel|include|include-async} \
  *   {cacheable|direct} {dynamic|from-cache|dynamic-soft} runtime-millis datalength-bytes \
- *   "url" "client-ip" frontcache-id {bot|browser} "user-agent"
+ *   "url" "client-ip" frontcache-id {bot|guest} "client-type-rule" "user-agent"
+ *
+ * The "client-type-rule" column was inserted between the client type and the user agent in 2.10.0,
+ * and later releases append more columns after the user agent - this script reads up to the user agent.
  *
  * Only lines whose request-type column is "toplevel" are kept - includes are resolved by
  * the engine itself and would be replayed twice by a benchmark driver.
@@ -23,7 +26,7 @@
  *                      output preserves the real request sequence and hit distribution)
  *   --errors           keep hystrix-error lines too (default: success only)
  *   --direct           keep non-cacheable ("direct") lines too (default: cacheable only)
- *   --browsers-only    keep only client-type "browser"
+ *   --browsers-only    keep only client-type "guest"
  *   --path-only        write path+query instead of the absolute url
  *   --url-only         write just the url, no user-agent column
  *   --no-header        omit the CSV header row
@@ -134,8 +137,8 @@ const COL = {
 	URL: 10,
 	CLIENT_IP: 11,
 	FC_ID: 12,
-	CLIENT_TYPE: 13, // bot | browser
-	USER_AGENT: 14,
+	CLIENT_TYPE: 13, // bot | guest
+	USER_AGENT: 15,  // since 2.10.0 a "client-type-rule" column sits at 14, between the two
 };
 
 async function main() {
@@ -165,7 +168,7 @@ async function main() {
 		if (!line) continue;
 
 		const f = splitFields(line);
-		if (f.length < COL.CLIENT_TYPE + 1) { stats.malformed++; continue; }
+		if (f.length < COL.USER_AGENT + 1) { stats.malformed++; continue; }
 
 		if (opts.stats) byType.set(f[COL.TYPE], (byType.get(f[COL.TYPE]) || 0) + 1);
 
@@ -174,7 +177,7 @@ async function main() {
 
 		if (opts.successOnly && f[COL.HYSTRIX] !== 'success') { stats.skippedError++; continue; }
 		if (opts.cacheableOnly && f[COL.CACHEABLE] !== 'cacheable') { stats.skippedDirect++; continue; }
-		if (opts.browsersOnly && f[COL.CLIENT_TYPE] !== 'browser') { stats.skippedClientType++; continue; }
+		if (opts.browsersOnly && f[COL.CLIENT_TYPE] !== 'guest') { stats.skippedClientType++; continue; }
 
 		let url = f[COL.URL];
 		if (!url || !/^https?:\/\//i.test(url)) { stats.skippedBadUrl++; continue; }

@@ -29,7 +29,7 @@ The log has one space separated line per request, with quoted url / client-ip / 
 ```
 timestamp request-id domain method {success|error} {toplevel|include|include-async} \
 {cacheable|direct} {dynamic|from-cache|dynamic-soft} runtime-ms bytes \
-"url" "client-ip" frontcache-id {bot|browser} "user-agent"
+"url" "client-ip" frontcache-id {bot|guest} "client-type-rule" "user-agent"
 ```
 
 Only **toplevel** lines are kept. Includes (`include` / `include-async`) are resolved by the
