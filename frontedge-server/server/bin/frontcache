@@ -13,6 +13,11 @@
 # an ingress, an ALB, or nginx proxying 443 -> http://127.0.0.1:9080. A worked nginx front door
 # is at https://github.com/eternita/edge-examples/tree/main/front-door.
 #
+# With an argument it runs a command instead of the server, and starts nothing:
+#   frontcache guard-replay ...     a rules file tried on recorded requests
+#   frontcache guard-suggest ...    a rate limit sized from them
+#   frontcache help
+#
 set -euo pipefail
 
 # ---- resolve this script's location (following symlinks) ---------------------
@@ -55,6 +60,19 @@ fi
 if [ ! -f "$WEBAPP" ]; then
   echo >&2 "ERROR: war not found: $WEBAPP. Run './gradlew :frontedge-server:build'."
   exit 1
+fi
+
+# ---- a command -----------------------------------------------------------------
+# No fc-logback.xml: under the node's logging a command would append to the request log it reads. FRONTCACHE_HOME leaves
+# the environment because a file missing under a command's --home would be read from there instead, unsaid. A
+# command's stdout is its output: this script prints nothing to it.
+if [ $# -gt 0 ]; then
+  unset FRONTCACHE_HOME
+  exec "$JAVA" \
+    -cp "$LIB_DIR/*" \
+    -Dfrontcache.home="$BASE_DIR/FRONTCACHE_HOME" \
+    -Dfrontcache.jetty.webapp="$WEBAPP" \
+    org.frontcache.server.FrontcacheCommand "$@"
 fi
 
 echo "Starting Frontcache on embedded Jetty 12 (port=$PORT)"

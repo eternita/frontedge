@@ -18,6 +18,8 @@ package org.frontcache.guard.ratelimit;
 import java.util.concurrent.atomic.AtomicLongArray;
 import java.util.concurrent.atomic.LongAdder;
 
+import org.frontcache.guard.GuardClock;
+
 /**
  * One {@code pace:} bucket's schedule (2.15.0): GCRA, the generic cell rate algorithm - the shaping half of what
  * nginx's {@code limit_req ... burst= delay=} does.
@@ -55,8 +57,6 @@ public final class PaceSchedule {
 
 	private static final int MAX_CAS_RETRIES = 2;
 
-	private static final long NANO_BASE = System.nanoTime();
-
 	private final String bucket;
 	private final String key; // what the bucket schedules by (RateKey) - part of its identity
 	private final long intervalMicros;
@@ -83,9 +83,9 @@ public final class PaceSchedule {
 		this.indexMask = slotCount - 1;
 	}
 
-	/** @return microseconds of a monotonic clock - the time base of every {@code due} */
+	/** @return microseconds of a monotonic clock ({@link GuardClock}) - the time base of every {@code due} */
 	public static long nowMicros() {
-		return (System.nanoTime() - NANO_BASE) / 1000L;
+		return GuardClock.nowMicros();
 	}
 
 	/**

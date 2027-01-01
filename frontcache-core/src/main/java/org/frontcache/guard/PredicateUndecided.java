@@ -20,13 +20,17 @@ package org.frontcache.guard;
  * and the rule it is in ({@link GuardRule#matches}, {@code BotRule.matches}) does not match. So a negated predicate
  * with no answer is never "true".
  *
- * <p>Two kinds, one shared stackless instance each - thrown on the request thread, possibly for every request:
+ * <p>Three kinds, one shared stackless instance each - thrown on the request thread, possibly for every request:
  * <ul>
  * <li>{@link #INSTANCE}, an <b>error</b>: a plugin's {@code ext:} predicate that threw, is switched off for going over
  *     its budget, or that no started plugin offers. The Guard card counts a rule error.</li>
  * <li>{@link #NO_VALUE}: the request carries nothing for the predicate to read - a {@code ja4} predicate on a request
  *     with no trusted fingerprint (plain HTTP, an include, a terminator that does not fingerprint). Not an error:
  *     on such a node it is most requests.</li>
+ * <li>{@link #NOT_RECORDED}: the request is a line of a request log being replayed ({@code guard-replay}), and the log
+ *     does not hold what the predicate reads - a cookie, a header. A request being served never throws it. Code that
+ *     catches what a recycled request throws and answers "absent" must let this one through: absent would make
+ *     {@code !cookie:session} true for every line of the log.</li>
  * </ul>
  */
 public final class PredicateUndecided extends RuntimeException {
@@ -39,6 +43,9 @@ public final class PredicateUndecided extends RuntimeException {
 	/** The request has no value for the predicate - not an error. */
 	public static final PredicateUndecided NO_VALUE = new PredicateUndecided("no value", false);
 
+	/** The request log being replayed does not hold what the predicate reads - not an error. */
+	public static final PredicateUndecided NOT_RECORDED = new PredicateUndecided("not recorded", false);
+
 	private final boolean error;
 
 	private PredicateUndecided(String message, boolean error) {
@@ -46,7 +53,7 @@ public final class PredicateUndecided extends RuntimeException {
 		this.error = error;
 	}
 
-	/** Whether it is counted as a rule error - true for a plugin's predicate, false for a request with no value. */
+	/** Whether it is counted as a rule error - true for a plugin's predicate, false for a request with no value, or a log without it. */
 	public boolean isError() {
 		return error;
 	}

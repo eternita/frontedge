@@ -27,6 +27,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 import org.frontcache.FCConfig;
+import org.frontcache.guard.PredicateUndecided;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -156,6 +157,8 @@ public final class EvidenceCookies {
 						break;
 					}
 			}
+		} catch (PredicateUndecided e) {
+			throw e; // not in the log being replayed - which is not "absent"
 		} catch (RuntimeException e) {
 			valid = false; // an evidence check that cannot be made is no evidence
 		}

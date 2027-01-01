@@ -73,6 +73,7 @@ import org.frontcache.core.EdgeToken;
 import org.frontcache.core.FCHeaders;
 import org.frontcache.core.IncludeMarker;
 import org.frontcache.guard.GuardAction;
+import org.frontcache.guard.GuardClock;
 import org.frontcache.guard.GuardHold;
 import org.frontcache.guard.GuardJournal;
 import org.frontcache.guard.GuardMarks;
@@ -385,6 +386,7 @@ public class FrontCacheEngine {
 
 	private FrontCacheEngine() {
 
+		GuardClock.engineStarts(); // refuses in a JVM that replayed a request log
 		initialize();
 	}
 
@@ -1276,6 +1278,9 @@ public class FrontCacheEngine {
         // line and the origin call would otherwise repeat, and it is the only point at which the answer
         // is still knowable - an async include reads it after the container has recycled the request.
         context.setClientIP(FCUtils.getClientIP(servletRequest));
+        // the address the guard acts on, memoized here for the same two reasons: the request log names it on every line
+        // (2.18.0), and some lines are written once the request is no longer readable
+        context.getResolvedClientIP();
 
         // The cache warmer's own requests carry the run's client type and skip bots.conf - which would
         // otherwise classify the loopback peer, 127.0.0.1. Before setClientType, which leaves a warm
@@ -1675,14 +1680,16 @@ public class FrontCacheEngine {
 				// the public url and the real length. Whoever set the flag owns the line.
 				boolean loggedByCaller = dynamicRequest && context.getRequestFromFrontcache();
 
+				WebResponse fallbackWebResponse = context.getFallbackWebResponse();
+
 				if (!loggedByCaller)
-					RequestLogger.logRequest(originRequestURL, isRequestCacheable, isCached, System.currentTimeMillis() - start, lengthBytes, context);
+					RequestLogger.logRequest(originRequestURL, isRequestCacheable, isCached, System.currentTimeMillis() - start, lengthBytes,
+							(null != fallbackWebResponse) ? fallbackWebResponse.getStatusCode() : context.getResponseStatusCode(), context);
 
 				// Exactly one writer. When the command fell back, FC_BypassCache parked the fallback
 				// rather than writing it, so serve that and ignore whatever the abandoned origin call
 				// may have left in the context - writing both concatenated two bodies under a status
 				// code (default 500) that overwrote the fallback's own.
-				WebResponse fallbackWebResponse = context.getFallbackWebResponse();
 				if (null != fallbackWebResponse)
 					writeFallbackResponse(fallbackWebResponse, context);
 				else {

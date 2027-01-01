@@ -769,9 +769,16 @@ address, so split `reason` on `#` and keep the address as its own field.
 
 ## 7. Sizing the limit
 
-1. **Measure, don't guess.** Run the rule in dry-run for a day and look at the hit count and
-   the addresses behind it. The question is never "is 100 a good number", it is "how many real
-   visitors would 100 have refused".
+1. **Measure, don't guess.** The question is never "is 100 a good number", it is "how many real
+   visitors would 100 have refused". As of 2.18.0 the node's own log answers it for every limit at once:
+
+   ```bash
+   ./bin/frontcache guard-suggest --log FRONTCACHE_HOME/logs --days 7 --match 'uri~^/search' --window 10s,1m
+   ```
+
+   It prints the clients and requests each limit would have refused, by visitor type
+   ([guard-replay-howto.md](guard-replay-howto.md) §4). Then run the rule in dry-run for a day and look at the hit count
+   and the addresses behind it.
 2. **Count requests through the node, not page views.** Includes do not count, but if assets
    are proxied through Frontcache, every one of them does.
 3. **Leave headroom for bursts.** A browser opening tabs, a prefetching client, and a

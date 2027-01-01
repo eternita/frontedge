@@ -23,6 +23,7 @@ relying on one.
 - [Security](https://raw.githubusercontent.com/eternita/frontedge/main/docs/security.md): the API key, what the management API exposes, and hardening a node
 - [Guard rules, getting started](https://raw.githubusercontent.com/eternita/frontedge/main/docs/guard-getting-started.md): recipes for `guard-rules.conf`, rolling a rule out in dry-run, finding out why a visitor was refused (`guard-lookup`), settings
 - [Rate limiting how-to](https://raw.githubusercontent.com/eternita/frontedge/main/docs/rate-limit-howto.md): `rate:` in depth - windows, buckets, keys, outcomes, costs, sizing, and thirteen scenarios
+- [Replay how-to](https://raw.githubusercontent.com/eternita/frontedge/main/docs/guard-replay-howto.md): `guard-replay` and `guard-suggest` (since 2.18.0) - a candidate `guard-rules.conf` run over a node's request log, and a `rate:` limit sized from it
 - [search-cidr how-to](https://raw.githubusercontent.com/eternita/frontedge/main/docs/search-cidr-howto.md): aggregating a request log into CIDR blocks and turning one into a `client-ip:` rule
 - [Console and dashboards](https://raw.githubusercontent.com/eternita/frontedge/main/docs/console-dashboards.md): the console, and getting metrics into Prometheus, Grafana or OTLP (`/fc-metrics`, the hit-ratio query)
 - [Resilience command flow](https://raw.githubusercontent.com/eternita/frontedge/main/docs/resilience-command-flow.md): how every origin call is circuit-broken, and what serves a fallback

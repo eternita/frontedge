@@ -83,7 +83,7 @@ public class StandaloneGuardMarkTests {
 			if (line.contains("\"html-pages-e2e:marked\""))
 				marked.add(marker);
 			else
-				assertTrue("under the limit, no guard column: " + line, line.endsWith(" \"-\" \"-\""));
+				assertTrue("under the limit, no guard column: " + line, line.contains(" \"-\" \"-\" \""));
 		}
 		assertTrue("the limit was crossed at least once", !marked.isEmpty());
 		assertTrue(hits("html-pages-e2e") >= before + marked.size());

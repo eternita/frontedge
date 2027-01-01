@@ -334,11 +334,11 @@ public class FrontcachePluginsTest {
 
 	@Test
 	public void clientKeysHashStablyAndIrreversibly() {
-		String a = CorePluginContext.hash("203.0.113.7");
-		assertEquals(a, CorePluginContext.hash("203.0.113.7"));
-		assertTrue(!a.equals(CorePluginContext.hash("203.0.113.8")));
+		String a = ClientKeyHash.of("203.0.113.7");
+		assertEquals(a, ClientKeyHash.of("203.0.113.7"));
+		assertTrue(!a.equals(ClientKeyHash.of("203.0.113.8")));
 		assertEquals(32, a.length());
 		assertTrue(!a.contains("203"));
-		assertNull(CorePluginContext.hash(null));
+		assertNull(ClientKeyHash.of(null));
 	}
 }

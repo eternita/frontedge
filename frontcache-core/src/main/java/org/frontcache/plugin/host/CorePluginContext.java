@@ -16,13 +16,6 @@
 package org.frontcache.plugin.host;
 
 import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
-import java.security.SecureRandom;
-import java.util.HexFormat;
-
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 
 import org.frontcache.FCConfig;
 import org.frontcache.cache.CacheManager;
@@ -36,22 +29,6 @@ import org.frontcache.warmer.WarmRequest;
 
 /** The engine's {@link BundledPluginContext}: each answer is read when asked, so a plugin never holds a stale one. */
 final class CorePluginContext implements BundledPluginContext {
-
-	/** The client-key hash's key: per process, in memory only (PluginContext.hashClientKey). */
-	private static final byte[] CLIENT_KEY_SECRET = new byte[32];
-	static {
-		new SecureRandom().nextBytes(CLIENT_KEY_SECRET);
-	}
-
-	private static final ThreadLocal<Mac> HMAC = ThreadLocal.withInitial(() -> {
-		try {
-			Mac mac = Mac.getInstance("HmacSHA256");
-			mac.init(new SecretKeySpec(CLIENT_KEY_SECRET, "HmacSHA256"));
-			return mac;
-		} catch (GeneralSecurityException e) {
-			throw new IllegalStateException("HmacSHA256 is not available", e);
-		}
-	});
 
 	private final PluginManifest manifest;
 	private final String publicDomain;
@@ -109,15 +86,7 @@ final class CorePluginContext implements BundledPluginContext {
 
 	@Override
 	public String hashClientKey(String clientKey) {
-		return hash(clientKey);
-	}
-
-	/** 128 bits of HMAC-SHA256 over the key, hex. */
-	static String hash(String clientKey) {
-		if (null == clientKey)
-			return null;
-		byte[] mac = HMAC.get().doFinal(clientKey.getBytes(StandardCharsets.UTF_8));
-		return HexFormat.of().formatHex(mac, 0, 16);
+		return ClientKeyHash.of(clientKey);
 	}
 
 	@Override

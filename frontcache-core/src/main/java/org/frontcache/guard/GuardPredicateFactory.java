@@ -304,7 +304,10 @@ public class GuardPredicateFactory {
 				// a list under conf/lists/: read through LiveLists, so a plugin's writeList reaches this rule at once
 				checkConfPath(arg.substring(1).trim(), expr);
 				final LiveLists.LiveList list = LiveLists.addresses(arg.substring(1).trim(), expr);
-				return addressPredicate(expr, list::contains, ctx -> list.contains(ctx.getResolvedClientIP()));
+				return addressPredicate(expr, list::contains, ctx -> {
+					ctx.requireRecorded(RequestContext.RECORDED_LIVE_LIST);
+					return list.contains(ctx.getResolvedClientIP());
+				});
 			}
 
 			// indexed: the address is parsed once and looked up, not compared with every block of an @file
@@ -586,7 +589,7 @@ public class GuardPredicateFactory {
 			if (LiveLists.isLive(name))
 			{
 				final LiveLists.LiveList list = LiveLists.fingerprints(name, expr);
-				return fingerprintPredicate(expr, list::matchesFingerprint);
+				return fingerprintPredicate(expr, list::matchesFingerprint, true);
 			}
 			final Ja4Pattern.PatternSet patterns = loadJa4File(name, expr);
 			return fingerprintPredicate(expr, patterns::matches);
@@ -663,12 +666,20 @@ public class GuardPredicateFactory {
 	 */
 	private static GuardPredicate fingerprintPredicate(String described, java.util.function.Predicate<String> test)
 	{
+		return fingerprintPredicate(described, test, false);
+	}
+
+	private static GuardPredicate fingerprintPredicate(String described, java.util.function.Predicate<String> test,
+			boolean liveList)
+	{
 		return new GuardPredicate() {
 			@Override
 			public boolean test(RequestContext context) {
 				String ja4 = context.getTlsFingerprint();
 				if (null == ja4)
 					throw PredicateUndecided.NO_VALUE;
+				if (liveList)
+					context.requireRecorded(RequestContext.RECORDED_LIVE_LIST);
 				return test.test(ja4);
 			}
 
@@ -725,6 +736,8 @@ public class GuardPredicateFactory {
 
 		try {
 			return request.getHeader(name);
+		} catch (PredicateUndecided e) {
+			throw e; // not in the log being replayed - which is not "absent"
 		} catch (Exception e) {
 			return null; // recycled request (async include) - undecidable, treat as absent
 		}

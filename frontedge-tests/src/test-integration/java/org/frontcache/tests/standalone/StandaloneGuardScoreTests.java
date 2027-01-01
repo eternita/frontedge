@@ -69,7 +69,7 @@ public class StandaloneGuardScoreTests {
 
 		String requestLine = awaitLogLine("frontcache-requests.log", marker);
 		assertTrue("no rule read the score and matched, so the guard column is empty: " + requestLine,
-				requestLine.endsWith(" \"-\" \"-\""));
+				requestLine.contains(" \"-\" \"-\" \""));
 	}
 
 	@Test
@@ -81,7 +81,7 @@ public class StandaloneGuardScoreTests {
 		assertEquals(before + 1, hits("score-e2e"));
 
 		String requestLine = awaitLogLine("frontcache-requests.log", marker);
-		assertTrue(requestLine, requestLine.endsWith(" \"score-a-e2e:scored,score-b-e2e:scored,score-e2e:rejected\" \"-\""));
+		assertTrue(requestLine, requestLine.contains(" \"score-a-e2e:scored,score-b-e2e:scored,score-e2e:rejected\" \"-\" \""));
 
 		String failedLine = awaitLogLine("frontcache-failed-requests.log", marker);
 		assertTrue(failedLine, failedLine.contains("\"score-e2e#score:e2e-suspicion=4\" 403"));
@@ -124,7 +124,7 @@ public class StandaloneGuardScoreTests {
 		assertEquals(hits + 1, hits("score-window-e2e"));
 
 		String requestLine = awaitLogLine("frontcache-requests.log", marker);
-		assertTrue(requestLine, requestLine.endsWith(" \"score-w-e2e:scored,score-window-e2e:rejected\" \"-\""));
+		assertTrue(requestLine, requestLine.contains(" \"score-w-e2e:scored,score-window-e2e:rejected\" \"-\" \""));
 		String failedLine = awaitLogLine("frontcache-failed-requests.log", marker);
 		assertTrue(failedLine, failedLine.contains("\"score-window-e2e#127.0.0.1#score:e2e-window=3\" 429"));
 

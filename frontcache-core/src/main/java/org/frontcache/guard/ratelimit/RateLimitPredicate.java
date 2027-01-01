@@ -68,6 +68,12 @@ public class RateLimitPredicate implements GuardPredicate {
 		this.enabled = GuardRateLimiterRegistry.isEnabled();
 	}
 
+	/** A named predicate, unbound - for a subclass that watches another's answers ({@code guard-replay}). */
+	protected RateLimitPredicate(RateLimitPredicate named) {
+		this(named.spec);
+		this.ruleName = named.ruleName;
+	}
+
 	/**
 	 * Resolves the bucket (defaulting to the rule name). Called by {@code GuardRuleParser} once the rule name is known -
 	 * the predicate factory does not know it. Touches no limiter: a parse is also how a file is checked
@@ -142,6 +148,8 @@ public class RateLimitPredicate implements GuardPredicate {
 		long keyHash = WindowLimiter.hash(spec.getBucket(), key);
 		if (spec.isDeferred())
 		{
+			if (null != spec.getCountIf() && RateOutcome.STATUS.equals(spec.getCountIf().kind()))
+				context.requireRecorded(RequestContext.RECORDED_STATUS);
 			// counted by its answer, once served - even when over: a dry run, or a rule that does not act, still serves it
 			OutcomeCounts.register(context, this, current, keyHash);
 			long retryMillis = current.peek(keyHash, WindowLimiter.nowMillis());

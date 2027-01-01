@@ -34,6 +34,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.apache.hc.core5.http.ClassicHttpResponse;
+import org.frontcache.guard.PredicateUndecided;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -718,6 +719,8 @@ public class RequestContext extends ConcurrentHashMap<String, Object> {
 				if (null != cookies)
 					for (Cookie cookie : cookies)
 						names.add(cookie.getName());
+			} catch (PredicateUndecided e) {
+				throw e; // not in the log being replayed - which is not "absent"
 			} catch (Exception e) {
 				// recycled request (async include resolved after the response completed) - the
 				// cookies are simply unknown by then; treat them as absent rather than failing.
@@ -751,6 +754,8 @@ public class RequestContext extends ConcurrentHashMap<String, Object> {
 				for (Cookie cookie : cookies)
 					if (name.equals(cookie.getName()) && null != cookie.getValue())
 						values.add(cookie.getValue());
+		} catch (PredicateUndecided e) {
+			throw e; // not in the log being replayed - which is not "absent"
 		} catch (Exception e) {
 			// recycled request - undecidable, treat as absent
 		}
@@ -897,6 +902,8 @@ public class RequestContext extends ConcurrentHashMap<String, Object> {
             if (null != request) {
                 try {
                     value = request.getHeader("User-Agent");
+                } catch (PredicateUndecided e) {
+                	throw e; // not in the log being replayed - which is not "absent"
                 } catch (Exception e) {
                     // recycled request - undecidable, treat as absent
                 }
@@ -1091,8 +1098,34 @@ public class RequestContext extends ConcurrentHashMap<String, Object> {
         copy.remove(GUARD_MARKS);
         copy.remove(TOPLEVEL_MISS);
         copy.remove(ORIGIN_SENT_ERROR);
+        copy.set(LOGGED_FOR_PAGE);
         copy.setRequestType(requestType);
         return copy;
+    }
+
+    /** {@link #requireRecorded}: what a list under {@code conf/lists/} held when the request was made. */
+    public static final String RECORDED_LIVE_LIST = "the list as it was then";
+
+    /** {@link #requireRecorded}: the response's status. */
+    public static final String RECORDED_STATUS = "the response's status";
+
+    /**
+     * Asked by a predicate about to read something other than the request that a replayed request's log line may not
+     * hold ({@code guard-replay}). Nothing here: a request being served has it all. A replayed one's context throws
+     * {@link PredicateUndecided#NOT_RECORDED}, as it does for a header or a cookie.
+     */
+    public void requireRecorded(String what) {
+    }
+
+    private static final String LOGGED_FOR_PAGE = "loggedForPage";
+
+    /**
+     * Whether this is the context an include is logged under ({@link #forInclude}) - a fragment resolved for its page,
+     * which the guard never saw. The request log writes no resolved address on such a line (2.18.0): nothing matched or
+     * counted one.
+     */
+    public boolean isLoggedForPage() {
+        return getBoolean(LOGGED_FOR_PAGE);
     }
 
 	public RequestContext copy() {
@@ -1197,6 +1230,12 @@ public class RequestContext extends ConcurrentHashMap<String, Object> {
      */
     public void setOriginSentError(int status) {
         set(ORIGIN_SENT_ERROR, Integer.valueOf(status));
+    }
+
+    /** @return the status {@link #setOriginSentError} recorded, 0 when it was not called */
+    public int getOriginSentErrorStatus() {
+        Object status = get(ORIGIN_SENT_ERROR);
+        return (status instanceof Integer i) ? i.intValue() : 0;
     }
 
     /** @return true when the response is the container's - see {@link #setOriginSentError} */

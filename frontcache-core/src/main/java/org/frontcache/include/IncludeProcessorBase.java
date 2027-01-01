@@ -538,6 +538,7 @@ public abstract class IncludeProcessorBase implements IncludeProcessor {
 						true, // isCached
 						System.currentTimeMillis() - start,
 						webResponse.getContentLenth(), // lengthBytes
+						webResponse.getStatusCode(),
 						contextCopy);
 
 				if (!INCLUDE_TYPE_ASYNC.equals(includeType))
@@ -618,7 +619,8 @@ public abstract class IncludeProcessorBase implements IncludeProcessor {
  			outWebResponse.setUrl(publicURL);
 
  			cacheInclude(publicURL, outWebResponse, callerMarkedDynamic, context);
- 			logIncludeFromOrigin(publicURL, context, includeType, System.currentTimeMillis() - start, outWebResponse.getContentLenth());
+ 			logIncludeFromOrigin(publicURL, context, includeType, System.currentTimeMillis() - start, outWebResponse.getContentLenth(),
+ 					outWebResponse.getStatusCode());
  		}
 
  		// Async includes are resolved fire-and-forget in a background thread and their content is
@@ -696,7 +698,8 @@ public abstract class IncludeProcessorBase implements IncludeProcessor {
 	 * documents the same trap for combined members. The {@code dynamic} marker on include legs is
 	 * what to watch after a deploy - it must stay in step with {@code Cache-Miss}.
 	 */
-	private void logIncludeFromOrigin(String publicURL, RequestContext context, String includeType, long elapsed, long lengthBytes)
+	private void logIncludeFromOrigin(String publicURL, RequestContext context, String includeType, long elapsed, long lengthBytes,
+			int status)
 	{
 		RequestContext contextCopy = context.forInclude(INCLUDE_TYPE_ASYNC.equals(includeType)
 				? FCHeaders.COMPONENT_ASYNC_INCLUDE
@@ -708,6 +711,7 @@ public abstract class IncludeProcessorBase implements IncludeProcessor {
 				false, // isCached - this is the miss
 				elapsed,
 				lengthBytes,
+				status,
 				contextCopy);
 	}
 

@@ -25,7 +25,9 @@
         "browserBot":       { "type": "keyword" },
         "client_type_rule": { "type": "keyword" },
         "guard":            { "type": "keyword" },
-        "tls_fingerprint":  { "type": "keyword" }
+        "tls_fingerprint":  { "type": "keyword" },
+        "resolved_address": { "type": "ip" },
+        "http_status":      { "type": "integer" }
       }
     }
   }

@@ -200,19 +200,26 @@ grok patterns and try the 2.10.0 layout first: rolled archives pulled off a host
 and the legacy pattern would otherwise read the rule column as the user agent on every line.
 Documents parsed from a pre-2.10.0 line simply have no `client_type_rule` field.
 
-`guard` (2.14.0, the last column) is what the **guard** rules did with the request: each matching rule as
+`guard` (2.14.0) is what the **guard** rules did with the request: each matching rule as
 `<rule>:<disposition>` — `dry-run`, `allowed` (an `allow` rule ended evaluation), or `rejected` / `redirected` /
 `challenged` — comma separated, in evaluation order, `-` when none matched. `presence-gate:dry-run` on a served request
 is a dry-run rule's would-be catch, with how it was served beside it. An include logged by the page that pulled it
 reads `-`: the guard ran for the page. Pre-2.14.0 documents have no `guard` field. On the node itself:
 `tail -f logs/frontcache-requests.log | grep -E '[",]presence-gate:'`.
 
-`tls_fingerprint` (2.16.0, the last column of both logs) is the visitor's TLS fingerprint (JA4) as the node resolved it -
+`tls_fingerprint` (2.16.0; the last column of the failed-requests log) is the visitor's TLS fingerprint (JA4) as the node resolved it -
 read from the header `front-cache.tls-fingerprint.header` names, from a trusted proxy only - or `-` (none configured,
 none sent, an untrusted peer, a malformed value, an include). It is how the fingerprints worth listing are found: the
 top values for the `agent` that came 300 times a minute. **One value across all traffic is a misconfiguration** - a
 TLS-terminating hop in front of the fingerprinting one - not a finding
 ([guard-getting-started.md](../docs/guard-getting-started.md) §4.5). Pre-2.16.0 documents have no `tls_fingerprint` field.
+
+`resolved_address` and `http_status` (2.18.0, the last two columns of the request log only) are the address the guard used -
+what `client-ip:` matched and `rate:` counted, resolved through `front-cache.client-ip.trusted-proxies`, where `clientip` is
+the first forwarding header, whoever wrote it - and the response's status. A document has neither where the log has `-`: an
+include resolved for its page has no `resolved_address` (the guard never saw it), and a member of a combined include no
+status. **`resolved_address` differing from `clientip` on many lines is a client forging a header, or a proxy missing from
+`trusted-proxies`.** Deploy the pipeline before upgrading a node: an older one indexes the new lines without the two fields.
 
 As of 2.14.0 a request a guard rule **answered** has a request-log line too (`is_cached` `rejected` / `redirected` /
 `challenged`, runtime `0`, length `-1`), so `grep listed` on the node finds a refused address among its other requests.

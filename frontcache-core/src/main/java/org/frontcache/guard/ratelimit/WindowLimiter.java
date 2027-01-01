@@ -18,6 +18,8 @@ package org.frontcache.guard.ratelimit;
 import java.util.concurrent.atomic.AtomicLongArray;
 import java.util.concurrent.atomic.LongAdder;
 
+import org.frontcache.guard.GuardClock;
+
 /**
  * Fixed-window request counter: how many requests one key sent inside the current measurement slot.
  *
@@ -71,12 +73,6 @@ public class WindowLimiter {
 
 	private static final int MAX_CAS_RETRIES = 2;
 
-	/**
-	 * Monotonic time base. Deliberately not currentTimeMillis(): an NTP step backwards on a
-	 * wall-clock window id would reset - or refuse - every client at once, silently and fleet-wide.
-	 */
-	private static final long NANO_BASE = System.nanoTime();
-
 	private final String bucket;
 	private final String key; // what the bucket counts by, as its rule writes it (RateKey) - part of its identity
 	private final String counts; // what it counts: arrivals, or a count-if outcome (RateLimitSpec.countsId) - likewise
@@ -123,8 +119,9 @@ public class WindowLimiter {
 		this.indexMask = slotCount - 1;
 	}
 
+	/** @return {@link GuardClock}'s milliseconds - monotonic, never the wall clock */
 	public static long nowMillis() {
-		return (System.nanoTime() - NANO_BASE) / 1000000L;
+		return GuardClock.nowMillis();
 	}
 
 	/**

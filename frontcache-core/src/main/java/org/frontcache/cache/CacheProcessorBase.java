@@ -259,7 +259,9 @@ public abstract class CacheProcessorBase implements CacheProcessor {
 		}
 
 
-		RequestLogger.logRequest(currentRequestURL, isRequestCacheable, isCached, System.currentTimeMillis() - start, lengthBytes, context);
+		// the status the engine is about to answer with - this component's, or the sendError the container answers with
+		int status = context.isOriginSentError() ? context.getOriginSentErrorStatus() : cachedWebResponse.getStatusCode();
+		RequestLogger.logRequest(currentRequestURL, isRequestCacheable, isCached, System.currentTimeMillis() - start, lengthBytes, status, context);
 
 		return cachedWebResponse;
 	}
