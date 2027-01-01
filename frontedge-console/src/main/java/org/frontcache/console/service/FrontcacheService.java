@@ -35,6 +35,7 @@ import java.util.function.Function;
 
 import org.frontcache.client.FrontCacheClient;
 import org.frontcache.console.auth.EdgeScope;
+import org.frontcache.console.model.EdgeConfigCheck;
 import org.frontcache.console.model.EdgeConfigFile;
 import org.frontcache.console.model.EdgeKey;
 import org.frontcache.console.model.EdgePlugins;
@@ -55,6 +56,7 @@ import org.frontcache.io.PluginStats;
 import org.frontcache.io.FrontcacheAction;
 import org.frontcache.io.ReloadPluginConfigActionResponse;
 import org.frontcache.io.SetConfigActionResponse;
+import org.frontcache.io.ValidateConfigActionResponse;
 import org.frontcache.io.DumpKeysActionResponse;
 import org.frontcache.replication.CacheReplicator;
 import org.frontcache.replication.ReplicationProgressListener;
@@ -929,6 +931,52 @@ public class FrontcacheService {
 		}
 
 		return results;
+	}
+
+	/**
+	 * Asks edges whether they would accept a config file, and writes it nowhere (2.18.0).
+	 *
+	 * Together and not one after the other, as a save is: nothing changes on them.
+	 *
+	 * @param pluginId the plugin whose file it is, or null for one of the five
+	 * @param edgeURLs the edges to ask - one the scope does not have is answered as a save to it is, and never asked
+	 */
+	public List<EdgeConfigCheck> checkConfigFile(EdgeScope scope, List<String> edgeURLs, ConfigFile configFile, String pluginId,
+			String fileName, String content) {
+
+		List<FrontCacheClient> asked = new ArrayList<FrontCacheClient>();
+		Map<String, EdgeConfigCheck> checks = new LinkedHashMap<String, EdgeConfigCheck>();
+		for (String edgeURL : edgeURLs)
+		{
+			FrontCacheClient fcClient = isConfigEditingEnabled() ? scope.client(edgeURL) : null;
+			// what the node asks of the key: a plugin's file is read by the plugin
+			String lacking = (null == fcClient) ? null : lacking(fcClient, (null == pluginId) ? "read" : "config");
+			String refusal = !isConfigEditingEnabled() ? "config editing is disabled on this console"
+					: null == fcClient ? UnknownEdgeException.messageFor(edgeURL) : lacking;
+			// in the order asked; replaced by the answer below
+			checks.put(edgeURL, EdgeConfigCheck.none(edgeURL, fileName, refusal));
+			if (null == refusal)
+				asked.add(fcClient);
+		}
+
+		List<ValidateConfigActionResponse> answers = fanOut(asked, fcClient -> (null == pluginId)
+				? fcClient.validateConfig(configFile, content) : fcClient.validatePluginConfig(pluginId, fileName, content));
+		int next = 0;
+		for (Map.Entry<String, EdgeConfigCheck> check : checks.entrySet())
+		{
+			if (null != check.getValue().refusal())
+				continue;
+			FrontCacheClient fcClient = asked.get(next);
+			ValidateConfigActionResponse answer = answers.get(next++);
+			String edgeURL = check.getKey();
+			if (null == answer)
+				check.setValue(EdgeConfigCheck.none(edgeURL, fileName, "edge " + edgeURL + " did not answer"));
+			else if (answer.isScopeDenied())
+				check.setValue(EdgeConfigCheck.none(edgeURL, fileName, scopeRefusal(fcClient, answer)));
+			else
+				check.setValue(EdgeConfigCheck.of(edgeURL, fileName, answer));
+		}
+		return new ArrayList<EdgeConfigCheck>(checks.values());
 	}
 
 	// ---- plugin configs (the Plugin Configs screen) ---------------------------------------------------------------

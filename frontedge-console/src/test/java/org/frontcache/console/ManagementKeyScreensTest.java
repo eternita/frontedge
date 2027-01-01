@@ -41,6 +41,9 @@ import org.junit.ClassRule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 /**
  * Named management keys on the console's screens (2.17.0), rendered over stub nodes: one edge's key is {@code read}
  * only ({@code viewer-console}), the other's is {@code master}. The Edges page names each key and its scopes; the
@@ -83,6 +86,9 @@ public class ManagementKeyScreensTest {
 				"get-key-info", """
 						{"action":"get-key-info","responseStatus":"OK","keyed":true,"name":"master","scopes":["all"]}""",
 				"get-node-stats", NODE_STATS,
+				"validate-config", """
+						{"action":"validate-config","responseStatus":"OK","file":"guard-rules.conf","valid":false,
+						 "validationErrors":["line 1: no"],"warnings":["w"],"notChecked":["n"],"release":"2.18.0"}""",
 				"invalidate", "{\"action\":\"invalidate\",\"responseStatus\":\"OK\"}"));
 
 		File conf = folder.newFile("frontedge-console.conf");
@@ -149,8 +155,10 @@ public class ManagementKeyScreensTest {
 		HttpResponse<String> response = HTTP.send(HttpRequest.newBuilder(URI.create(console + path))
 				.header("Authorization", basic()).header("Origin", console)
 				.header("Content-Type", "application/x-www-form-urlencoded")
+				.header("Accept", path.startsWith("/check-config") ? "application/json" : "text/html")
 				.POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(),
 				HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+		assertEquals(response.body(), 200, response.statusCode());
 		return response.body();
 	}
 
@@ -195,5 +203,38 @@ public class ManagementKeyScreensTest {
 		assertTrue(page.contains("Saving to this node is off - this console&#039;s key &#039;viewer-console&#039; has no"
 				+ " &#039;config&#039; scope"));
 		assertEquals("Save is offered on the full key's edge only", 1, page.split("fc-config-save\"", -1).length - 1);
+	}
+
+	/** Each edge in its own words: a read key may check, and a node older than the action has no verdict to give. */
+	@Test
+	public void theEditorsCheckAnswersPerEdgeAndWritesNothing() throws Exception {
+		assertEquals("Check is offered where Save is", 1, get("/guard-configs").split("fc-config-check\"", -1).length - 1);
+
+		JsonNode rows = new ObjectMapper().readTree(post("/check-config",
+				Map.of("file", "guard-rules", "content", "x\n", "edge", full.url(), "scope", "all")));
+		assertEquals(2, rows.size());
+		assertEquals(readOnly.url(), rows.get(0).path("edge").asText());
+		assertTrue(rows.toString(), rows.get(0).path("refusal").asText().contains("predates validate-config"));
+		assertFalse(rows.get(0).path("valid").asBoolean());
+		assertTrue(rows.get(1).path("refusal").isNull());
+		assertEquals("[\"line 1: no\"]", rows.get(1).path("errors").toString());
+		assertEquals("[\"w\"]", rows.get(1).path("warnings").toString());
+		assertEquals("[\"n\"]", rows.get(1).path("notChecked").toString());
+		assertEquals("x\n", full.callsOf("validate-config").get(0).get("content"));
+		assertTrue(full.callsOf("set-config").isEmpty() && readOnly.callsOf("set-config").isEmpty());
+
+		rows = new ObjectMapper().readTree(post("/check-config", Map.of("file", "bots", "content", "", "edge", "http://elsewhere.example/")));
+		assertEquals(1, rows.size());
+		assertFalse("no edge of this console", rows.get(0).path("refusal").isNull());
+		assertEquals("[]", post("/check-config", Map.of("file", "frontcache.properties", "content", "x", "edge", full.url())));
+	}
+
+	/** A plugin's file is read by the plugin: what the node asks of the key is asked here first. */
+	@Test
+	public void checkingAPluginsFileNeedsTheKeysConfigScope() throws Exception {
+		JsonNode rows = new ObjectMapper().readTree(post("/check-config",
+				Map.of("file", "plugin:alerts", "content", "x", "edge", readOnly.url())));
+		assertTrue(rows.toString(), rows.get(0).path("refusal").asText().contains("has no 'config' scope"));
+		assertTrue(readOnly.callsOf("validate-config").isEmpty());
 	}
 }

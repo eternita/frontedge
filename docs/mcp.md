@@ -118,7 +118,7 @@ Each tool that mirrors a management action has that action's name, and
 | `guard-lookup` | what happened to one request id or one address, and what holds the address now | always |
 | `get-guard-rules`, `get-bots`, `get-dynamic-urls`, `get-fallback-configs` | the rules in force, with their hits | always |
 | `get-guard-config`, `get-bots-config`, `get-dynamic-urls-config`, `get-fallbacks-config`, `get-resilience-configs` | the file as it is on the node, comments included, credentials masked | always |
-| `check-config` | reads a rules file with the node's own parsers, on your machine; sends nothing | always |
+| `check-config` | whether a rules file would load, and what the node would say: asked of the node you name (2.18.0), which writes nothing; of no node otherwise, with the same parsers on your machine. `checkedBy` says which | always |
 | `propose-config` | what a new version of a file would change: the diff, and the rules that would start or stop refusing | always |
 | `get-metrics` | the Prometheus series you name | always |
 | `get-cached-keys`, `get-from-cache`, `get-cache-state` | what is cached, for whom, until when - without the page itself | always |
@@ -158,7 +158,7 @@ mcp-ops  | read, invalidate, config | sha256:<hash>
 
 - **The agent is told to ask you first**, and your client may ask as well. Neither is a guarantee. The key's scopes are.
 - **`set-config` never overwrites a change made meanwhile.** It needs the hash of the file the agent read, and it sends
-  nothing if any line would be refused.
+  nothing if any line would be refused. The node itself is asked first (2.18.0): it knows its secrets, lists and plugins.
 - **A masked line survives an edit.** An agent is shown `<fc-redacted>` where a rule file holds a credential, or a comment
   holds a link or a long token. A line it sends back whole and unchanged is replaced by the node's own line; one it
   changed is refused, so a value never lands in a line the agent wrote.

@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.frontedge.mcp.config;
+package org.frontcache.guard;
 
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -22,11 +22,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The lists a rule reads from the node's {@code conf/} ({@code client-ip:@bots/google.txt}). They are not here, and the
- * parser would look for them on this machine - so each is replaced by one value of its kind before a line is parsed, and
+ * The lists a rule reads from a node's {@code conf/} ({@code client-ip:@bots/google.txt}), where there is no node: the
+ * parser would look for them on this machine, so each is replaced by one value of its kind before a line is parsed, and
  * put back in what the parser says. A name the node would refuse as a path is left for the parser to refuse.
  */
-final class NodeFiles {
+public final class StandInFiles {
 
 	private static final Pattern REFERENCE = Pattern.compile("(client-ip|ja4)(\\s*:\\s*)@([^;|]*)");
 
@@ -34,7 +34,7 @@ final class NodeFiles {
 	private final Map<String, String> replacements = new LinkedHashMap<>();
 	private final Map<String, String> names = new LinkedHashMap<>();
 
-	String replaced(String line) {
+	public String replaced(String line) {
 		return REFERENCE.matcher(line).replaceAll(match -> {
 			String name = match.group(3).trim();
 			if (!isPlainPath(name))
@@ -57,13 +57,13 @@ final class NodeFiles {
 				&& !name.contains("\\");
 	}
 
-	String restored(String message) {
+	public String restored(String message) {
 		for (Map.Entry<String, String> replacement : replacements.entrySet())
 			message = message.replace(replacement.getKey(), replacement.getValue());
 		return message;
 	}
 
-	Collection<String> named() {
+	public Collection<String> named() {
 		return names.keySet().stream().map(reference -> reference.substring(reference.indexOf('@') + 1)).distinct().toList();
 	}
 }

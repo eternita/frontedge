@@ -176,6 +176,19 @@ public class GuardRateLimiterRegistry {
 		return intProperty(MAX_TOTAL_SLOTS_PROPERTY, DEFAULT_MAX_TOTAL_SLOTS);
 	}
 
+	/**
+	 * For a file that is checked, where nothing is allocated: whether these buckets fit on a node at all.
+	 *
+	 * @return what the load of such a file would come to, or null when they fit
+	 */
+	public static String overBudget(int rateBuckets, int paceBuckets)
+	{
+		long needed = (long) rateBuckets * slotCount() + (long) paceBuckets * GuardPaceRegistry.slotCount();
+		return needed <= maxTotalSlots() ? null : (rateBuckets + paceBuckets) + " rate-limit and pace buckets need " + needed
+				+ " slots, over the " + maxTotalSlots() + " allowed by " + MAX_TOTAL_SLOTS_PROPERTY
+				+ " - the load skips the rules that do not fit, with an error";
+	}
+
 	private static int intProperty(String key, int defaultValue)
 	{
 		String value = FCConfig.getProperty(key);

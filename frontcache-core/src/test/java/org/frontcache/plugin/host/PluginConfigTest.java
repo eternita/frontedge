@@ -34,9 +34,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.frontcache.FCConfig;
+import org.frontcache.io.ConfigCheckAction;
 import org.frontcache.io.ConfigWriteAction;
 import org.frontcache.io.PluginStats;
 import org.frontcache.io.SetConfigActionResponse;
+import org.frontcache.io.ValidateConfigActionResponse;
 import org.frontcache.plugin.FrontcachePlugin;
 import org.frontcache.plugin.PluginConfigException;
 import org.frontcache.plugin.PluginContext;
@@ -459,6 +461,17 @@ public class PluginConfigTest {
 			install(plugin("a", "alerts", Alerts.class, "alerts.conf"));
 			FrontcachePlugins.start(null, List::of);
 			assertEquals(Integer.valueOf(500), Alerts.threshold);
+
+			ValidateConfigActionResponse checked = ConfigCheckAction.perform("plugin:alerts", "alerts.threshold = -5\n", true, "k");
+			assertEquals("the check ran", "OK", checked.getResponseStatus());
+			assertFalse(checked.isValid());
+			assertEquals("alerts.conf", checked.getFile());
+			assertEquals(List.of("alerts.threshold must be positive"), checked.getValidationErrors());
+			assertTrue(ConfigCheckAction.perform("plugin:alerts", "alerts.threshold = 25\r\n", true, "k").isValid());
+			assertFalse(ConfigCheckAction.perform("plugin:alerts", "# url = <fc-redacted>\nalerts.threshold = 7\n", true, "k").isValid());
+			assertEquals("a check applies nothing", Integer.valueOf(500), Alerts.threshold);
+			assertEquals("nor writes", "alerts.threshold = 500\n", Files.readString(new File(confDir, "alerts.conf").toPath()));
+			assertEquals("ERROR", ConfigCheckAction.perform("plugin:nobody", "x", true, "k").getResponseStatus());
 
 			SetConfigActionResponse refused = ConfigWriteAction.perform("plugin:alerts", "alerts.threshold = -5\n", null,
 					true, true);

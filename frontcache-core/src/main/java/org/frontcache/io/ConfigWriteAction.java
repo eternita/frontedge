@@ -18,12 +18,11 @@ package org.frontcache.io;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.function.Function;
-import java.util.function.Supplier;
 
 import org.frontcache.FCConfig;
 import org.frontcache.FrontCacheEngine;
 import org.frontcache.bots.BotClassifier;
+import org.frontcache.guard.RulesCheck;
 import org.frontcache.plugin.host.FrontcachePlugins;
 import org.frontcache.resilience.FcResilienceReload;
 import org.frontcache.resilience.fr.FallbackResolverFactory;
@@ -64,8 +63,30 @@ public class ConfigWriteAction {
 	 */
 	public static final String PLUGIN_PREFIX = "plugin:";
 
-	/** What one write is about: the file, how it is validated, how it is applied. */
-	private record Target(String fileName, Function<String, List<String>> validator, Supplier<List<String>> applier) {
+	static final String UNKNOWN_FILE = "unknown 'file' - expected one of " + ConfigFile.ids() + ", or " + PLUGIN_PREFIX
+			+ "<id> for a loaded plugin with a config";
+
+	private static final String WRITE_DISABLED = "config writes are disabled on this node (" + CONFIG_WRITE_PROPERTY + "=false)";
+
+	private static final String NO_CONF_DIRECTORY = "this node has no FRONTCACHE_HOME/conf directory on disk, so there is no"
+			+ " file to write - its configuration comes from the classpath";
+
+	static final String NO_CONTENT = "'content' is required - the whole file, not a patch";
+
+	/**
+	 * What one call is about.
+	 *
+	 * @param file     one of the five; null for a plugin's
+	 * @param pluginId the plugin; null for one of the five
+	 */
+	record Target(ConfigFile file, String pluginId, String fileName) {
+	}
+
+	/**
+	 * @param normalized the text a write writes
+	 * @param maskedView it holds a redaction marker, so it is no config file and the rest of it was not read
+	 */
+	record Checked(String normalized, boolean maskedView, RulesCheck found) {
 	}
 
 	private ConfigWriteAction() { }
@@ -103,17 +124,16 @@ public class ConfigWriteAction {
 			return aResponse;
 		}
 
-		if (!Boolean.parseBoolean(FCConfig.getProperty(CONFIG_WRITE_PROPERTY, "true")))
+		if (!isWriteEnabled())
 		{
-			aResponse.refuse("config writes are disabled on this node (" + CONFIG_WRITE_PROPERTY + "=false)");
+			aResponse.refuse(WRITE_DISABLED);
 			return aResponse;
 		}
 
-		Target target = target(fileId, applier);
+		Target target = target(fileId);
 		if (null == target)
 		{
-			aResponse.refuse("unknown 'file' - expected one of " + ConfigFile.ids() + ", or " + PLUGIN_PREFIX
-					+ "<id> for a loaded plugin with a config");
+			aResponse.refuse(UNKNOWN_FILE);
 			return aResponse;
 		}
 		String fileName = target.fileName();
@@ -121,10 +141,9 @@ public class ConfigWriteAction {
 
 		if (null == content)
 		{
-			aResponse.refuse("'content' is required - the whole file, not a patch");
+			aResponse.refuse(NO_CONTENT);
 			return aResponse;
 		}
-		String normalized = ConfigFileStore.normalize(content);
 
 		File file = FCConfig.getWritableConfigFile(fileName);
 		if (null == file)
@@ -132,27 +151,19 @@ public class ConfigWriteAction {
 			// Not a fallback situation: FCConfig.getConfigInputStream reads the classpath too, so the
 			// file the console is DISPLAYING may not be a file on disk at all. There is then nothing to
 			// write, and inventing a location is worse than saying so.
-			aResponse.refuse("this node has no FRONTCACHE_HOME/conf directory on disk, so there is no"
-					+ " file to write - its configuration comes from the classpath");
+			aResponse.refuse(NO_CONF_DIRECTORY);
 			return aResponse;
 		}
 
-		// before the validator: it may accept a marker where it checks little, and the write would then replace a credential
-		List<String> markers = ConfigRedaction.markerErrors(normalized);
-		if (!markers.isEmpty())
-		{
-			aResponse.setValidationErrors(markers);
-			aResponse.refuse(fileName + " was NOT written - it is a masked view of the file, and holds "
-					+ ConfigRedaction.MARKER + " where the file holds a value");
-			return aResponse;
-		}
-
-		List<String> validationErrors = target.validator().apply(normalized);
+		Checked checked = check(target, content);
+		String normalized = checked.normalized();
+		List<String> validationErrors = checked.found().errors();
 		if (!validationErrors.isEmpty())
 		{
 			aResponse.setValidationErrors(validationErrors);
-			aResponse.refuse(fileName + " was NOT written - " + validationErrors.size()
-					+ ((null == ConfigFile.byId(fileId)) ? " reason(s) the plugin refuses it" : " line(s) cannot be used"));
+			aResponse.refuse(fileName + " was NOT written - " + (checked.maskedView()
+					? "it is a masked view of the file, and holds " + ConfigRedaction.MARKER + " where the file holds a value"
+					: validationErrors.size() + ((null == target.file()) ? " reason(s) the plugin refuses it" : " line(s) cannot be used")));
 			return aResponse;
 		}
 
@@ -213,8 +224,11 @@ public class ConfigWriteAction {
 		}
 
 		try {
-			aResponse.getWarnings().addAll(target.applier().get());
+			aResponse.getWarnings().addAll((null == target.file()) ? applyPluginConfig(target.pluginId())
+					: applier.apply(target.file()));
 			aResponse.setApplied(true);
+			// what the load just logged on the node, said where somebody is looking
+			aResponse.getWarnings().addAll(checked.found().warnings());
 
 		} catch (Exception e) {
 			logger.error("conf/" + fileName + " was written but could not be applied", e);
@@ -228,24 +242,56 @@ public class ConfigWriteAction {
 		return aResponse;
 	}
 
-	/** @return the write's target, or null when {@code fileId} names none of ours */
-	private static Target target(String fileId, Applier applier)
+	/**
+	 * Whether a node would accept this content, and what loading it would say - <b>the one function {@code set-config} and
+	 * {@code validate-config} both decide by</b>. Neither names a validator of its own: a file one accepts and the other
+	 * refuses would otherwise be a matter of time. Writes nothing and applies nothing.
+	 */
+	static Checked check(Target target, String content)
+	{
+		String normalized = ConfigFileStore.normalize(content);
+
+		// before the validator: it may accept a marker where it checks little, and the write would then replace a credential
+		List<String> markers = ConfigRedaction.markerErrors(normalized);
+		if (!markers.isEmpty())
+			return new Checked(normalized, true, ConfigFileCheck.found(markers));
+
+		return new Checked(normalized, false, (null == target.file())
+				? ConfigFileCheck.found(FrontcachePlugins.validateConfig(target.pluginId(), normalized))
+				: ConfigFileCheck.onNode().check(target.file(), normalized));
+	}
+
+	/** Why a write of this file would be refused here whatever it holds, or null. */
+	static String writeRefusal(String fileName)
+	{
+		if (!isWriteEnabled())
+			return WRITE_DISABLED;
+		return (null == FCConfig.getWritableConfigFile(fileName)) ? NO_CONF_DIRECTORY : null;
+	}
+
+	private static boolean isWriteEnabled()
+	{
+		return Boolean.parseBoolean(FCConfig.getProperty(CONFIG_WRITE_PROPERTY, "true"));
+	}
+
+	/** Whether a {@code file} parameter names a plugin's config - which is another question of a key than one of the five. */
+	public static boolean isPluginFile(String fileId)
+	{
+		return null != fileId && fileId.trim().startsWith(PLUGIN_PREFIX);
+	}
+
+	/** @return what the {@code file} parameter names, or null when it is none of ours */
+	static Target target(String fileId)
 	{
 		ConfigFile configFile = ConfigFile.byId(fileId);
 		if (null != configFile)
-			return new Target(configFile.getFileName(),
-					content -> ConfigFileValidator.validate(configFile, content),
-					() -> applier.apply(configFile));
+			return new Target(configFile, null, configFile.getFileName());
 
-		if (null == fileId || !fileId.trim().startsWith(PLUGIN_PREFIX))
+		if (!isPluginFile(fileId))
 			return null;
 		String pluginId = fileId.trim().substring(PLUGIN_PREFIX.length());
 		String fileName = FrontcachePlugins.configFile(pluginId);
-		if (null == fileName)
-			return null;
-		return new Target(fileName,
-				content -> FrontcachePlugins.validateConfig(pluginId, content),
-				() -> applyPluginConfig(pluginId));
+		return (null == fileName) ? null : new Target(null, pluginId, fileName);
 	}
 
 	/** {@code reload-plugin-config}, as the apply step of a write: a refusal is a write that was not applied. */

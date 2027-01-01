@@ -115,6 +115,15 @@ public abstract class FrontcacheAction {
 	public static final String SET_CONFIG = "set-config";
 
 	/**
+	 * Checks one config file and does nothing else (2.18.0): what {@link #SET_CONFIG} would refuse of {@code content}, what
+	 * loading it would log, and what this node could not know - {@code file} as there. Nothing is written or applied.
+	 *
+	 * A read, for a key that may only read - of a plugin's file {@code config}, since the plugin's own code reads it.
+	 * Refused on an un-keyed node, as the write is.
+	 */
+	public static final String VALIDATE_CONFIG = "validate-config";
+
+	/**
 	 * Re-reads ./conf/resilience.properties and applies what can be applied without a restart.
 	 *
 	 * New because there was no way to apply that file at all: it is read once into a cached singleton
@@ -194,6 +203,7 @@ public abstract class FrontcacheAction {
 		actionsDescriptionMap.put(FrontcacheAction.GET_GUARD_CONFIG, "get raw guard rules configuration from ./conf/guard-rules.conf");
 		actionsDescriptionMap.put(FrontcacheAction.RELOAD_GUARD_RULES, "reload guard rules from ./conf/guard-rules.conf (resets hit counters)");
 		actionsDescriptionMap.put(FrontcacheAction.SET_CONFIG, "write one config file and apply it; accepts 'file' (resilience|guard-rules|bots|dynamic-urls|fallbacks, or plugin:<id> for a plugin's config), 'content', optional 'baseHash' (sha-256 of the content being replaced) and optional 'apply' (default true). Requires a configured API key");
+		actionsDescriptionMap.put(FrontcacheAction.VALIDATE_CONFIG, "check one config file and write nothing; accepts 'file' (as set-config) and 'content', the whole file. 'valid', 'validationErrors' (what set-config would refuse), 'warnings' (what loading it would log), 'notChecked' (what this node could not know); an ERROR is no verdict about the file. Requires a configured API key");
 		actionsDescriptionMap.put(FrontcacheAction.RELOAD_RESILIENCE, "reload ./conf/resilience.properties (resets circuit-breaker state; a changed threadpool maxQueueSize still needs a restart)");
 		actionsDescriptionMap.put(FrontcacheAction.RELOAD_DYNAMIC_URLS, "reload dynamic URL patterns from ./conf/dynamic-urls.conf");
 		actionsDescriptionMap.put(FrontcacheAction.GET_PLUGIN_CONFIG, "get a plugin's configuration, the ./conf file its manifest names; accepts 'plugin' (its id), 'redacted' (true: the secrets masked - always so without the scope config) and 'comments' (drop: without them)");

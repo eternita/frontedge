@@ -144,7 +144,13 @@ ip-flood | rate:100/10s | reject:429 Too Many Requests | dry-run
 A dry-run rule is evaluated and logged, and **it does count** — that is the whole point, since
 dry-run is how you size a limit before it refuses anybody.
 
-### Step 4 — reload, no restart
+### Step 4 — check, then reload, no restart
+
+A reload skips a line it cannot use. As of 2.18.0 this says so beforehand:
+
+```bash
+./bin/frontcache validate-config --file guard-rules FRONTCACHE_HOME/conf/guard-rules.conf
+```
 
 ```bash
 curl -H "Authorization: Bearer YOUR_API_KEY" "http://<edge>/frontcache-io?action=reload-guard-rules"

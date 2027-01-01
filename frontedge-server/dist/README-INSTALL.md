@@ -65,9 +65,10 @@ It listens on **9080** (HTTP only — terminate TLS in front of it). Override wi
 `FRONTCACHE_HTTP_PORT`. Startup prints the resolved `FRONTCACHE_HOME` and ends with
 `Frontcache Jetty Server has been started successfully`.
 
-With an argument the launcher runs a command instead, and starts nothing: `guard-replay` tries a `guard-rules.conf` on the
-requests this node logged, `guard-suggest` sizes a rate limit from them
-(<https://github.com/eternita/frontedge/blob/main/docs/guard-replay-howto.md>). `./bin/frontcache help` lists them.
+With an argument the launcher runs a command instead, and starts nothing: `validate-config` says whether a config file would
+load before you install it, `guard-replay` tries a `guard-rules.conf` on the requests this node logged, `guard-suggest` sizes
+a rate limit from them (<https://github.com/eternita/frontedge/blob/main/docs/guard-replay-howto.md>).
+`./bin/frontcache help` lists them.
 
 ## 4. Verify
 

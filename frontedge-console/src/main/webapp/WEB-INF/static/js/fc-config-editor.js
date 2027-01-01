@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 /*
- * The Edit / Save / Save to all nodes / Cancel behaviour of the Configs screens.
+ * The Edit / Save / Save to all nodes / Check / Cancel behaviour of the Configs screens.
  *
  * Dependency-free, like fc-dashboard.js and fc-edges-status.js. jQuery is on the page (Bootstrap 3
  * needs it) but nothing here does, and a control that switches a page between read-only and editable
@@ -108,6 +108,7 @@ var FcConfigEditor = (function () {
 			if (textarea) {
 				textarea.value = textarea.getAttribute("data-pristine");
 			}
+			clearChecks(panel);
 		});
 		setEditing(false);
 	}
@@ -175,6 +176,115 @@ var FcConfigEditor = (function () {
 		});
 	}
 
+	/* ---- Check: what the nodes say of the text, which stays in the editor ---- */
+
+	/*
+	 * One row of an answer as it is shown. A row with a refusal is no verdict: it is said as one, never as an error in the
+	 * file and never as "valid".
+	 */
+	function verdict(row) {
+		if (row.refusal) {
+			return { alert: "alert-warning", text: "not checked - " + row.refusal, lists: [] };
+		}
+		var lists = [
+			{ title: "refused", messages: row.errors, code: true },
+			{ title: "loading it, the node would log", messages: row.warnings },
+			{ title: "not checked", messages: row.notChecked }
+		].filter(function (list) {
+			return list.messages && 0 < list.messages.length;
+		});
+		if (row.writeRefusal) {
+			lists.push({ title: "a save would be refused", messages: [row.writeRefusal] });
+		}
+		return {
+			alert: !row.valid ? "alert-danger" : row.warnings && 0 < row.warnings.length ? "alert-warning" : "alert-success",
+			text: (row.valid ? "valid" : "the node would refuse this file") + " - nothing was written",
+			lists: lists
+		};
+	}
+
+	function element(tag, className, text) {
+		var created = document.createElement(tag);
+		if (className) {
+			created.className = className;
+		}
+		if (text) {
+			// never innerHTML: a message quotes the file
+			created.textContent = text;
+		}
+		return created;
+	}
+
+	function show(results, rows) {
+		results.textContent = "";
+		rows.forEach(function (row) {
+			var shown = verdict(row);
+			var box = element("div", "alert " + shown.alert);
+			box.appendChild(element("strong", "", row.edge));
+			box.appendChild(element("span", "", " \u2014 " + shown.text));
+			shown.lists.forEach(function (list) {
+				box.appendChild(element("div", "fc-config-check-title", list.title + ":"));
+				var items = box.appendChild(element("ul", ""));
+				list.messages.forEach(function (message) {
+					items.appendChild(element("li", "")).appendChild(element(list.code ? "code" : "small", "", message));
+				});
+			});
+			results.appendChild(box);
+		});
+	}
+
+	function clearChecks(panel) {
+		var results = panel ? panel.querySelector(".fc-config-checks") : null;
+		if (results) {
+			results.textContent = "";
+			// an answer still under way is about a text that is gone
+			results.fcCheck = (results.fcCheck || 0) + 1;
+		}
+	}
+
+	function check(form, scope) {
+		var panel = form.closest(".tab-pane");
+		var results = panel.querySelector(".fc-config-checks");
+		clearChecks(panel);
+		var asked = results.fcCheck;
+		var body = new URLSearchParams();
+		body.set("file", form.querySelector("input[name=file]").value);
+		body.set("edge", form.querySelector("input[name=edge]").value);
+		body.set("scope", scope);
+		body.set("content", form.querySelector(".fc-config-textarea").value);
+		results.appendChild(element("div", "text-muted", "checking\u2026"));
+
+		function failed(why) {
+			if (asked === results.fcCheck) {
+				results.textContent = "";
+				results.appendChild(element("div", "alert alert-warning", "not checked - " + why));
+			}
+		}
+
+		return fetch("check-config", { method: "POST", credentials: "same-origin", headers: { "Accept": "application/json" }, body: body })
+			.then(function (response) {
+				if (401 === response.status) {
+					// not a redirect: the text being edited would be gone
+					return failed("you are signed out; sign in from another tab, then check again");
+				}
+				if (!response.ok) {
+					return failed("the console answered " + response.status);
+				}
+				return response.json().then(function (rows) {
+					if (asked !== results.fcCheck) {
+						return;
+					}
+					if (0 === rows.length) {
+						return failed("no node has this file");
+					}
+					show(results, rows);
+				});
+			})
+			.catch(function () {
+				failed("the console did not answer");
+			});
+	}
+
 	function attach(editButton, configFileName) {
 		fileName = configFileName || "";
 		stashPristine();
@@ -208,6 +318,19 @@ var FcConfigEditor = (function () {
 			} else if (target.classList.contains("fc-config-save-all")) {
 				event.preventDefault();
 				submit(form, "all");
+			} else if (target.classList.contains("fc-config-check")) {
+				event.preventDefault();
+				check(form, "node");
+			} else if (target.classList.contains("fc-config-check-all")) {
+				event.preventDefault();
+				check(form, "all");
+			}
+		});
+
+		// a verdict beside another text than the one it is about reads as one about this text
+		document.addEventListener("input", function (event) {
+			if (event.target.classList && event.target.classList.contains("fc-config-textarea")) {
+				clearChecks(event.target.closest(".tab-pane"));
 			}
 		});
 
@@ -221,5 +344,5 @@ var FcConfigEditor = (function () {
 		});
 	}
 
-	return { attach: attach };
+	return { attach: attach, _verdict: verdict, _check: check, _clearChecks: clearChecks };
 })();

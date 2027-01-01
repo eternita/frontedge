@@ -57,7 +57,7 @@ public class ConfigCheckTest {
 		assertEquals(11, check.rules().size());
 		String notChecked = String.join("\n", check.notChecked());
 		for (String said : List.of("conf/bots/google.txt", "conf/lists/banned.txt", "conf/lists/tls.txt",
-				"conf/pages/blocked.html", "redirects to www.example.com", "line 9: the node refuses it without front-cache.visitor",
+				"conf/pages/blocked.html", "redirects to www.example.com", "line 9: the node refuses it without front-cache.visitor", "trusted-proxies names it",
 				"line 9: whether a plugin on the node runs the challenge pow", "line 10: the node refuses it without front-cache.edge-token",
 				"client-type:customer", "line 12: whether a plugin on the node answers ext:country:US"))
 			assertTrue(said + " in " + notChecked, notChecked.contains(said));

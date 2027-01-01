@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
+import org.frontcache.io.ConfigWriteAction;
 import org.frontcache.io.FrontcacheAction;
 
 /**
@@ -133,6 +134,8 @@ public final class ScopeTable {
 		read(FrontcacheAction.GUARD_LOOKUP);
 		read(FrontcacheAction.GET_PLUGIN_CONFIG);
 		read(FrontcacheAction.GET_MANAGEMENT_KEYS);
+		// of one of the five files; of a plugin's, required() asks for config
+		read(FrontcacheAction.VALIDATE_CONFIG);
 
 		// invalidate is decided by its filter in required(): invalidate or cache, cache alone for "*"
 		put(FrontcacheAction.INVALIDATE, true, INVALIDATE, CACHE);
@@ -161,21 +164,34 @@ public final class ScopeTable {
 	private static final Requirement INVALIDATE_WHOLE_NODE = new Requirement(FrontcacheAction.INVALIDATE, ordered(CACHE),
 			false, true);
 
+	/** The plugin's own code reads the content, and its refusal may quote what a {@code ${?VARIABLE}} in it resolved to. */
+	private static final Requirement VALIDATE_A_PLUGINS_FILE = new Requirement(FrontcacheAction.VALIDATE_CONFIG,
+			ordered(CONFIG), false, false);
+
 	private ScopeTable() {
+	}
+
+	/** @return the request parameter {@link #required} decides this action by, or null for one the action's name decides */
+	public static String decidingParameter(String action) {
+		if (FrontcacheAction.INVALIDATE.equals(action))
+			return "filter";
+		return FrontcacheAction.VALIDATE_CONFIG.equals(action) ? "file" : null;
 	}
 
 	/**
 	 * @param action         the action the caller named
-	 * @param filter         the {@code filter} parameter - read only for {@code invalidate}
+	 * @param deciding       the value of its {@link #decidingParameter}; not read for any other action
 	 * @param pluginAnswers  whether a started plugin answers this action
 	 * @return what the call needs
 	 */
-	public static Requirement required(String action, String filter, boolean pluginAnswers) {
+	public static Requirement required(String action, String deciding, boolean pluginAnswers) {
 		String name = (null == action) ? "" : action;
 		if (CORE_ACTIONS.contains(name))
 		{
-			if (FrontcacheAction.INVALIDATE.equals(name) && isWholeNode(filter))
+			if (FrontcacheAction.INVALIDATE.equals(name) && isWholeNode(deciding))
 				return INVALIDATE_WHOLE_NODE;
+			if (FrontcacheAction.VALIDATE_CONFIG.equals(name) && ConfigWriteAction.isPluginFile(deciding))
+				return VALIDATE_A_PLUGINS_FILE;
 			Requirement row = TABLE.get(name);
 			return (null == row) ? Requirement.masterOnly(name) : row;
 		}

@@ -711,6 +711,33 @@ public abstract class ClientTests extends TestsBase {
 	}
 
 	/**
+	 * {@code validate-config} says what {@code set-config} would, and the node is what it was: the same errors for the same
+	 * content, the file unchanged, no rule swapped.
+	 */
+	@Test
+	public void aFileIsCheckedAsItWouldBeWrittenAndNothingHappens() throws Exception {
+		String before = frontcacheClient.getGuardConfigActionResponse().getGuardConfig();
+		String broken = "fine | uri~^/common/checked/ | reject:403 | dry-run\nbad | uri- | allow\n";
+
+		org.frontcache.io.ValidateConfigActionResponse checked = frontcacheClient.validateConfig(
+				org.frontcache.io.ConfigFile.GUARD_RULES, broken);
+		Assert.assertEquals(checked.getErrorDescription(), org.frontcache.io.ActionResponse.RESPONSE_STATUS_OK,
+				checked.getResponseStatus());
+		Assert.assertFalse(checked.isValid());
+		Assert.assertEquals(Integer.valueOf(1), checked.getRules());
+		Assert.assertNull("this node takes writes", checked.getWriteRefusal());
+
+		org.frontcache.io.SetConfigActionResponse written = frontcacheClient.setConfig(
+				org.frontcache.io.ConfigFile.GUARD_RULES, broken, null, true);
+		Assert.assertFalse(written.isWritten());
+		Assert.assertEquals(written.getValidationErrors(), checked.getValidationErrors());
+
+		Assert.assertTrue(frontcacheClient.validateConfig(org.frontcache.io.ConfigFile.GUARD_RULES,
+				"fine | uri~^/common/checked/ | reject:403 | dry-run\n").isValid());
+		Assert.assertEquals(before, frontcacheClient.getGuardConfigActionResponse().getGuardConfig());
+	}
+
+	/**
 	 * Someone else changed the file since it was read. Nothing is written, and what is on disk comes
 	 * back with the refusal so the console can show what the operator was about to overwrite.
 	 */

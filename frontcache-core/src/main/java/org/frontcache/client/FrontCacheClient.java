@@ -74,6 +74,7 @@ import org.frontcache.io.ReloadDynamicUrlsActionResponse;
 import org.frontcache.io.ReloadPluginConfigActionResponse;
 import org.frontcache.io.ReloadResilienceActionResponse;
 import org.frontcache.io.SetConfigActionResponse;
+import org.frontcache.io.ValidateConfigActionResponse;
 import org.frontcache.io.BackupActionResponse;
 import org.frontcache.io.CacheStatusActionResponse;
 import org.frontcache.io.DumpKeysActionResponse;
@@ -1025,6 +1026,35 @@ public class FrontCacheClient {
 	public SetConfigActionResponse setConfig(ConfigFile configFile, String content, String baseHash, boolean apply)
 	{
 		return setConfig(configFile.getId(), configFile.getFileName(), content, baseHash, apply);
+	}
+
+	/**
+	 * Checks a config file on the edge and changes nothing there (2.18.0).
+	 *
+	 * @return the answer - {@code valid} is a verdict only when its status is not ERROR - or null when the edge could not be
+	 *         reached. A node that predates the action (a ping) is an ERROR, never a file without errors
+	 */
+	public ValidateConfigActionResponse validateConfig(ConfigFile configFile, String content)
+	{
+		return validateConfig(configFile.getId(), configFile.getFileName(), content);
+	}
+
+	/** {@link #validateConfig(ConfigFile, String)} for a plugin's config, which the plugin checks. */
+	public ValidateConfigActionResponse validatePluginConfig(String pluginId, String fileName, String content)
+	{
+		return validateConfig(ConfigWriteAction.PLUGIN_PREFIX + pluginId, fileName, content);
+	}
+
+	private ValidateConfigActionResponse validateConfig(String fileId, String fileName, String content)
+	{
+		ValidateConfigActionResponse response = call(Map.of("action", FrontcacheAction.VALIDATE_CONFIG, "file", fileId,
+				"content", (null == content) ? "" : content), ValidateConfigActionResponse.class);
+		if (null == response || !isPing(response))
+			return response;
+
+		ValidateConfigActionResponse unsupported = new ValidateConfigActionResponse();
+		unsupported.setFile(fileName);
+		return unsupported.noVerdict("cannot check: this node predates " + FrontcacheAction.VALIDATE_CONFIG);
 	}
 
 	/**

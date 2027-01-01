@@ -386,7 +386,7 @@ public class GuardPredicateFactory {
 			final Pattern pattern = compile(arg.substring(headerTilde + 1).trim(), expr);
 			return simplePredicate(expr, ctx -> {
 				String value = header(ctx, headerName);
-				return (null != value) && pattern.matcher(cap(value)).find();
+				return (null != value) && pattern.matcher(GuardProbe.subject(ctx, cap(value))).find();
 			});
 		}
 
@@ -526,8 +526,8 @@ public class GuardPredicateFactory {
 				if (null == block)
 				{
 					// one bad line does not void the list - but it is never silent
-					logger.error("Ignoring unparseable entry '" + trimmed + "' (conf/" + name + ":" + lineNumber
-							+ ") named by '" + expr + "' - expected an address or address/prefix");
+					CheckedFiles.unusable(logger, name, lineNumber, "Ignoring unparseable entry '" + trimmed + "' (conf/" + name
+							+ ":" + lineNumber + ") named by '" + expr + "' - expected an address or address/prefix");
 					continue;
 				}
 
@@ -636,8 +636,8 @@ public class GuardPredicateFactory {
 				try {
 					patterns.add(Ja4Pattern.parse(trimmed));
 				} catch (IllegalArgumentException e) {
-					logger.error("Ignoring entry (conf/" + name + ":" + lineNumber + ") named by '" + expr + "': "
-							+ e.getMessage());
+					CheckedFiles.unusable(logger, name, lineNumber, "Ignoring entry (conf/" + name + ":" + lineNumber + ") named by '"
+							+ expr + "': " + e.getMessage());
 				}
 			}
 		} catch (GuardConfigException e) {
@@ -765,7 +765,7 @@ public class GuardPredicateFactory {
 			@Override
 			public boolean test(RequestContext context) {
 				String v = value.get(context);
-				return (null != v) && pattern.matcher(cap(v)).find();
+				return (null != v) && pattern.matcher(GuardProbe.subject(context, cap(v))).find();
 			}
 
 			@Override

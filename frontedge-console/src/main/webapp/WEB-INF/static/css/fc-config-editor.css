@@ -74,3 +74,12 @@
 	padding: 0;
 	color: inherit;
 }
+
+.fc-config-check-title {
+	margin-top: 8px;
+	font-size: 12px;
+}
+
+.fc-config-checks ul {
+	margin-bottom: 0;
+}

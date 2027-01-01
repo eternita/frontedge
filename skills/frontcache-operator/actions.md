@@ -128,6 +128,24 @@ The fallbacks the node serves when the origin fails and the cache has nothing (`
 
 `conf/fallbacks.conf` as written (`fallbacksConfig`). One letter from `get-fallback-configs`, and a different answer.
 
+### `validate-config`
+
+Would this node accept this config file, and what would it say while loading it - **without writing it** (as of 2.18.0).
+**`ERROR` is no verdict**: the node did not check (no API key on it, a check already running: ask again, no such file) and
+says nothing about your file. `OK` is a check that ran, and `valid` is what it found. POST, form-encoded: `file` as
+`set-config`'s, `content` the whole file.
+
+Answer:
+- `valid`, and `validationErrors` - every line `set-config` would refuse, with its number and the reason;
+- `warnings` - it loads, and the node would log this: a score no rule reads, a rule that would refuse the health check;
+- `notChecked` - what this node could not know, a list a feeder writes, a plugin not started. Tell the person;
+- `rules` - how many lines parsed; `release` - the node that checked; `writeRefusal` - why `set-config` would refuse any
+  content here, or null.
+
+A `read` key may ask, except for `plugin:<id>`, which needs `config`. An older node answers a ping: that is "cannot check",
+never "valid" - there, `set-config`'s own refusal is the only check, so send it nothing you have not read line by line
+against the grammar page. **Never send a 2.18.0 node a file this has not called valid.**
+
 ### `get-plugin-config`
 
 A plugin's configuration file: `plugin=<id>` (an id from `get-node-stats`' `plugins`). **It may hold webhook URLs and

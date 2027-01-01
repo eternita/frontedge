@@ -200,9 +200,9 @@ public final class ToolCatalog {
 	public static final ToolDefinition CHECK_CONFIG = own("check-config",
 			"Check a config file before proposing it",
 			"""
-			Reads a candidate file with the node's own parsers, here: `ok`, and `errors` with one line per line a node would \
-			refuse. Nothing is sent. Use it until `ok`, then propose-config. Give `edge` to check against the client types \
-			that edge declares.""" + NOT_CHECKED,
+			Reads a candidate file as a node would and writes nothing: `ok`, `errors` - one per line a node would refuse - \
+			and `warnings`, what it would log. Use it until `ok`, then propose-config. With `edge` that node checks it \
+			(`checkedBy`: `node`); without one, or before 2.18.0, this server does, and nothing is sent.""" + NOT_CHECKED,
 			input(properties(
 					"file", describe("string", RULE_FILE),
 					"content", describe("string", "the whole file"),
@@ -213,6 +213,7 @@ public final class ToolCatalog {
 					"file", type("string"),
 					"ok", type("boolean"),
 					"errors", array(type("string")),
+					"warnings", array(type("string")),
 					"notChecked", array(type("string"))),
 					"tool", "file", "ok", "errors", "notChecked"));
 
@@ -399,6 +400,7 @@ public final class ToolCatalog {
 		decide(decisions, FrontcacheAction.PING, ActionKind.FOLDED, "list-edges");
 		decide(decisions, FrontcacheAction.HELP, ActionKind.FOLDED, "list-plugin-actions");
 		decide(decisions, FrontcacheAction.GET_HYSTRIX_CONFIGS, ActionKind.FOLDED, "get-resilience-configs");
+		decide(decisions, FrontcacheAction.VALIDATE_CONFIG, ActionKind.FOLDED, "check-config");
 
 		decide(decisions, FrontcacheAction.PUT_TO_CACHE, ActionKind.NEVER,
 				"stores any response under any key: replication's call, and a way to deface a site");

@@ -64,6 +64,8 @@ public final class FrontcacheCli {
 			usage(out);
 			return 0;
 		}
+		if (ValidateConfig.NAME.equals(command))
+			return ValidateConfig.run(arguments.subList(1, arguments.size()), System.in, out, err);
 		if (!LabCommands.NAMES.contains(command)) {
 			err.println("unknown command '" + command + "'");
 			usage(err);
@@ -74,6 +76,7 @@ public final class FrontcacheCli {
 
 	private static void usage(PrintStream to) {
 		to.println("frontcache                     starts the server");
+		to.println("frontcache validate-config ... a config file checked before it is installed");
 		to.println("frontcache guard-replay ...    a rules file tried on recorded requests");
 		to.println("frontcache guard-suggest ...   a rate limit sized from them");
 		to.println();

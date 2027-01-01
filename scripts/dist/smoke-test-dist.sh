@@ -88,6 +88,19 @@ rule_lab_check() {
   grep -q '^suggested | .* | dry-run$' "$dir/suggest.txt" || { echo "guard-suggest:"; cat "$dir/suggest.txt"; return 1; }
 }
 
+# validate-config on a three-line file and on the shipped conf/: the verdict is the exit status.
+#   validate_config_check <launcher> <directory to write in>
+validate_config_check() {
+  local launcher="$1" dir="$2/validate-config" status
+  mkdir -p "$dir"
+  printf 'ping | uri~^/fc- | allow\nbad | uri- | allow\nlisted | uri~^/x | reject:403\n' > "$dir/rules.conf"
+  status=0; "$launcher" validate-config --file guard-rules "$dir/rules.conf" > "$dir/out.txt" 2> "$dir/err" || status=$?
+  [ "$status" = 1 ] && grep -q 'line 2: ' "$dir/out.txt" || { echo "validate-config: $status"; cat "$dir/out.txt" "$dir/err"; return 1; }
+  status=0; "$launcher" validate-config --json > "$dir/shipped.json" 2> "$dir/err" || status=$?
+  [ "$status" = 0 ] && [ "$(head -c 1 "$dir/shipped.json")" = "{" ] \
+    || { echo "validate-config of the shipped conf/: $status"; cat "$dir/shipped.json" "$dir/err"; return 1; }
+}
+
 unpack() {
   local zip="$1"
   [ -f "$zip" ] || fail "archive not found: $zip  (run ./gradlew dist first)"
@@ -106,6 +119,8 @@ if [ "$WHAT" = "all" ] || [ "$WHAT" = "server" ]; then
   # the launcher's commands: the war's libraries unpacked, no server, and their output alone on stdout
   echo ">>> running guard-replay and guard-suggest"
   rule_lab_check "$HOME_DIR/bin/frontcache" "$TMP" || fail "a rule lab command did not answer as expected"
+  echo ">>> running validate-config"
+  validate_config_check "$HOME_DIR/bin/frontcache" "$TMP" || fail "validate-config did not answer as expected"
   [ ! -d "$HOME_DIR/FRONTCACHE_HOME/logs" ] || fail "a command wrote under FRONTCACHE_HOME"
 
   echo ">>> starting the standalone server on :$SERVER_PORT"
