@@ -59,6 +59,7 @@ public class ScopeTableTest {
 			Map.entry("guard-lookup", EnumSet.of(ManagementScope.READ)),
 			Map.entry("get-plugin-config", EnumSet.of(ManagementScope.READ)),
 			Map.entry("get-management-keys", EnumSet.of(ManagementScope.READ)),
+			Map.entry("validate-config", EnumSet.of(ManagementScope.READ)),
 			Map.entry("invalidate", EnumSet.of(ManagementScope.INVALIDATE, ManagementScope.CACHE)),
 			Map.entry("purge", EnumSet.of(ManagementScope.CACHE)),
 			Map.entry("put-to-cache", EnumSet.of(ManagementScope.CACHE)),
@@ -154,6 +155,29 @@ public class ScopeTableTest {
 
 		assertTrue("no filter is an invalidate call that fails, not a wholesale one",
 				ScopeTable.required("invalidate", null, false).admits(key(ManagementScope.INVALIDATE)));
+	}
+
+	/** A check changes nothing - and a plugin's file is read by the plugin's code, which may quote what it resolved to. */
+	@Test
+	public void checkingAPluginsFileNeedsConfig() {
+		assertEquals("file", ScopeTable.decidingParameter("validate-config"));
+		assertEquals("filter", ScopeTable.decidingParameter("invalidate"));
+		assertEquals(null, ScopeTable.decidingParameter("set-config"));
+
+		for (String file : new String[] { "guard-rules", "bots", "nonsense", "", null })
+		{
+			Requirement core = ScopeTable.required("validate-config", file, false);
+			assertTrue(file, core.admits(key(ManagementScope.READ)));
+			assertFalse(file, core.changesState());
+		}
+		for (String file : new String[] { "plugin:alerts", " plugin:alerts ", "plugin:" })
+		{
+			Requirement plugin = ScopeTable.required("validate-config", file, false);
+			assertFalse(file, plugin.admits(key(ManagementScope.READ)));
+			assertTrue(file, plugin.admits(key(ManagementScope.CONFIG)));
+			assertEquals("config", plugin.requiredScope());
+			assertFalse("a check is no change whatever it needs", plugin.changesState());
+		}
 	}
 
 	/** What a new action without a row gets: master only - every named scope refused, all included. */

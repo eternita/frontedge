@@ -204,12 +204,16 @@ public final class LiveLists {
 	}
 
 	private static LiveList get(String name, String expr, Kind reader) {
+		CheckedFiles check = CheckedFiles.current();
+		if (null != check)
+			return checked(check, name, expr, reader);
+
 		LiveList list = LISTS.computeIfAbsent(name, LiveList::new);
 		synchronized (list) {
 			File file = FCConfig.getWritableConfigFile(name);
 			if (null == file || !file.isFile()) {
 				if (-1 != list.modified || Kind.EMPTY == list.kind)
-					logger.warn("conf/{} named by '{}' does not exist - an empty list until it is written", name, expr);
+					logger.warn(missing(name, expr));
 				return list;
 			}
 			if (file.lastModified() != list.modified || file.length() != list.size) {
@@ -228,13 +232,37 @@ public final class LiveLists {
 		}
 	}
 
+	/** The list as the file holds it now, for one check: no live rule reads this one, and none is registered. */
+	private static LiveList checked(CheckedFiles check, String name, String expr, Kind reader) {
+		LiveList list = check.list(name);
+		if (null == list) {
+			list = new LiveList(name);
+			check.list(name, list);
+			File file = FCConfig.getWritableConfigFile(name);
+			if (null == file || !file.isFile())
+				CheckedFiles.warn(logger, missing(name, expr));
+			else
+				try {
+					list.set(read(file, name, expr));
+				} catch (IOException e) {
+					CheckedFiles.error(logger, "Can't read conf/" + name + " named by '" + expr + "'");
+				}
+		}
+		checkKind(list, expr, reader);
+		return list;
+	}
+
+	private static String missing(String name, String expr) {
+		return "conf/" + name + " named by '" + expr + "' does not exist - an empty list until it is written";
+	}
+
 	/** The wrong reader: empty for this rule (the list holds nothing of its kind), and an ERROR. */
 	private static void checkKind(LiveList list, String expr, Kind reader) {
 		Kind kind = list.kind;
 		if (Kind.EMPTY == kind || Kind.REFUSED == kind || reader == kind)
 			return;
-		logger.error("conf/{} is {} list and '{}' reads {} list - it matches nothing for this rule", list.name,
-				article(kind), expr, article(reader));
+		CheckedFiles.error(logger, "conf/" + list.name + " is " + article(kind) + " list and '" + expr + "' reads "
+				+ article(reader) + " list - it matches nothing for this rule");
 	}
 
 	private static String article(Kind kind) {
@@ -273,20 +301,20 @@ public final class LiveLists {
 				else if (entry instanceof Ja4Pattern pattern)
 					patterns.add(pattern);
 				else
-					logger.error("Ignoring unparseable entry '" + trimmed + "' (conf/" + name + ":" + number + ") named by '"
-							+ expr + "' - expected an address, an address/prefix or a JA4 pattern");
+					CheckedFiles.unusable(logger, name, number, "Ignoring unparseable entry '" + trimmed + "' (conf/" + name
+							+ ":" + number + ") named by '" + expr + "' - expected an address, an address/prefix or a JA4 pattern");
 			}
 		}
 		if (!blocks.isEmpty() && !patterns.isEmpty()) {
-			logger.error("conf/{} holds {} address block(s) AND {} JA4 pattern(s) - a list is of one kind, so it is read as"
-					+ " empty; split it into two files", name, blocks.size(), patterns.size());
+			CheckedFiles.error(logger, "conf/" + name + " holds " + blocks.size() + " address block(s) AND " + patterns.size()
+					+ " JA4 pattern(s) - a list is of one kind, so it is read as empty; split it into two files");
 			return Content.refused();
 		}
 		if (!patterns.isEmpty()) {
 			try {
 				return Content.fingerprints(patterns);
 			} catch (IllegalArgumentException e) {
-				logger.error("conf/{} is read as empty: {}", name, e.getMessage());
+				CheckedFiles.error(logger, "conf/" + name + " is read as empty: " + e.getMessage());
 				return Content.refused();
 			}
 		}

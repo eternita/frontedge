@@ -158,8 +158,8 @@ public class FrontCacheIOServlet extends HttpServlet {
 		// key is the one enforced. An un-keyed node lets every call through here, as it always has; the
 		// writes refuse it themselves (set-config, put-to-cache, a plugin's write gate).
 		ManagementAction pluginAction = FrontcachePlugins.managementAction(action);
-		Requirement requirement = ScopeTable.required(action,
-				FrontcacheAction.INVALIDATE.equals(action) ? request.getParameter("filter") : null,
+		String deciding = ScopeTable.decidingParameter(action);
+		Requirement requirement = ScopeTable.required(action, (null == deciding) ? null : request.getParameter(deciding),
 				null != pluginAction);
 		Decision decision = ManagementGate.check(request, requirement, true);
 		if (Outcome.DENIED_CREDENTIAL == decision.outcome())
@@ -276,6 +276,11 @@ public class FrontCacheIOServlet extends HttpServlet {
 
 		case FrontcacheAction.SET_CONFIG:
 			aResponse = setConfig(request);
+			break;
+
+		case FrontcacheAction.VALIDATE_CONFIG:
+			aResponse = ConfigCheckAction.perform(request.getParameter("file"), request.getParameter("content"),
+					ApiKey.isConfigured(), decision.keyName());
 			break;
 
 		case FrontcacheAction.RELOAD_RESILIENCE:

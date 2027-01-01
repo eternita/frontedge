@@ -48,7 +48,8 @@ public class ProposeConfigTest {
 			assertTrue(answer.get("ok").asBoolean());
 			assertTrue(answer.get("diff").asText().contains("\n+vip | client-type"));
 			assertEquals(ConfigFileStore.hash(RULES), row.get("baseHash").asText());
-			assertTrue(node.requests().stream().allMatch(request -> request.get("action").startsWith("get-")));
+			assertTrue(node.requests().stream().allMatch(request -> request.get("action").startsWith("get-")
+					|| "validate-config".equals(request.get("action"))));
 
 			answer = propose(node, "guard-rules", RULES + "vip | client-type:custommer | allow\n").get("answer");
 			assertFalse("the edge declares no such type", answer.get("ok").asBoolean());
@@ -104,6 +105,66 @@ public class ProposeConfigTest {
 
 			JsonNode silent = Ask.call(tools, "check-config", with(rule, "edge", "down"));
 			assertTrue(silent.get("notChecked").toString().contains("edge down, which gave no answer"));
+		}
+	}
+
+	private static final String CHECKED = "{\"action\":\"validate-config\",\"responseStatus\":\"OK\",\"valid\":false,"
+			+ "\"validationErrors\":[\"line 1: of the node\"],\"warnings\":[\"a score nobody reads\"],\"notChecked\":[],"
+			+ "\"release\":\"2.18.0\",\"rules\":0,\"writeRefusal\":\"writes are off\"}";
+
+	private static Map<String, String> answering(String validate) {
+		Map<String, String> answers = new java.util.HashMap<>(FILES);
+		answers.put("validate-config", validate);
+		return answers;
+	}
+
+	/** What the node says of the file is what is passed on, and not what this server would have said. */
+	@Test
+	public void anEdgeThatChecksIsTheOneThatIsAsked() throws IOException {
+		try (FakeNode node = FakeNode.withKey("read", answering(CHECKED))) {
+			Tools tools = Ask.tools(Ask.edge("e", node));
+			JsonNode check = Ask.call(tools, "check-config", Map.of("file", "guard-rules", "content", RULES, "edge", "e"));
+			assertEquals("node", check.get("checkedBy").asText());
+			assertFalse(check.get("ok").asBoolean());
+			assertEquals("[\"line 1: of the node\"]", check.get("errors").toString());
+			assertEquals("[\"a score nobody reads\"]", check.get("warnings").toString());
+			assertEquals("writes are off", check.get("writeRefusal").asText());
+			assertEquals("2.18.0", check.get("parserRelease").asText());
+
+			JsonNode answer = propose(node, "guard-rules", RULES).get("answer");
+			assertEquals("node", answer.get("checkedBy").asText());
+			assertFalse(answer.get("ok").asBoolean());
+		}
+	}
+
+	/** A node that did not check says nothing about the file: neither its errors nor "valid". */
+	@Test
+	public void aNodeThatDidNotCheckIsNoVerdict() throws IOException {
+		for (String none : new String[] { "{\"action\":\"ping\",\"responseStatus\":\"OK\"}",
+				"{\"action\":\"validate-config\",\"responseStatus\":\"ERROR\",\"errorDescription\":\"a check is already running\"}" })
+			try (FakeNode node = FakeNode.withKey("read", answering(none))) {
+				JsonNode check = Ask.call(Ask.tools(Ask.edge("e", node)), "check-config",
+						Map.of("file", "guard-rules", "content", RULES, "edge", "e"));
+				assertEquals("server", check.get("checkedBy").asText());
+				assertTrue(check.get("ok").asBoolean());
+				assertEquals(none.contains("ERROR"), check.get("notChecked").toString().contains("a check is already running"));
+			}
+	}
+
+	/** The node is sent its own line where the agent was shown a masked one, and what it quotes of it is masked again. */
+	@Test
+	public void aMaskedLineIsCheckedWholeAndQuotedMasked() throws IOException {
+		String rule = "key | header:X-Auth-Token~s3cret | allow";
+		Map<String, String> answers = answering("{\"action\":\"validate-config\",\"responseStatus\":\"OK\",\"valid\":false,"
+				+ "\"validationErrors\":[\"line 1: no: " + rule + "\"],\"warnings\":[],\"notChecked\":[]}");
+		answers.put("get-guard-config", file("guardConfig", rule + "\n"));
+		try (FakeNode node = FakeNode.withKey("read", answers)) {
+			JsonNode check = Ask.call(Ask.tools(Ask.edge("e", node)), "check-config", Map.of("file", "guard-rules", "content",
+					rule.replace("s3cret", "<fc-redacted>") + "\n", "edge", "e"));
+			assertEquals("node", check.get("checkedBy").asText());
+			assertFalse(check.toString(), check.toString().contains("s3cret"));
+			assertTrue(node.requests().stream().anyMatch(request -> "validate-config".equals(request.get("action"))
+					&& request.get("content").contains("s3cret")));
 		}
 	}
 

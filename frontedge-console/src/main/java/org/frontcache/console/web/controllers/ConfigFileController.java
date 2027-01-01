@@ -31,6 +31,8 @@ import org.frontcache.console.auth.ConsolePermissions;
 import org.frontcache.console.auth.ConsolePermit;
 import org.frontcache.console.auth.ConsoleSecurity;
 import org.frontcache.console.auth.EdgeScope;
+import org.frontcache.console.model.EdgeConfigCheck;
+import org.frontcache.console.model.EdgeConfigFile;
 import org.frontcache.console.service.FrontcacheService;
 import org.frontcache.io.ConfigFile;
 import org.frontcache.io.ConfigWriteAction;
@@ -40,6 +42,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.ModelMap;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.ResponseBody;
 
 /**
  * Every Configs screen: the raw config file of each edge, as it sits on disk, and the Save that
@@ -242,6 +245,43 @@ public class ConfigFileController {
 	}
 
 	/**
+	 * Whether the edges would accept the text in the editor - the one under it, or with {@code scope=all} every edge the
+	 * screen shows - each in its own words, as JSON for fc-config-editor.js. Nothing is written, so there is no
+	 * {@code baseHash}; a page rendered again, as after a save, would lose the text being checked.
+	 *
+	 * {@code config.write}, and not {@code view}: who may not save has nothing to check, and would have every edge parse
+	 * a file. POST, for that and for the file's size.
+	 */
+	@ConsolePermit(ConsolePermissions.CONFIG_WRITE)
+	@ConsoleAudit(value = "config.check", parameters = { "file", "scope" })
+	@RequestMapping(value = "/check-config", method = RequestMethod.POST, produces = "application/json")
+	@ResponseBody
+	public List<EdgeConfigCheck> check(HttpServletRequest request, EdgeScope scope) {
+
+		String file = request.getParameter("file");
+		String content = request.getParameter("content");
+		ConfigFile configFile = ConfigFile.byId(file);
+		String pluginId = null == configFile && ConfigWriteAction.isPluginFile(file)
+				? file.substring(ConfigWriteAction.PLUGIN_PREFIX.length()) : null;
+		String fileName = null != configFile ? configFile.getFileName()
+				: null == pluginId ? null : frontcacheService.getPluginConfigs(scope).get(pluginId);
+		if (null == fileName || null == content)
+			return List.of();
+
+		List<String> edges = List.of(String.valueOf(request.getParameter("edge")));
+		if ("all".equals(request.getParameter("scope")))
+			edges = null == pluginId ? scope.edgeURLs()
+					: frontcacheService.getPluginConfigFiles(scope, pluginId, false).stream().map(EdgeConfigFile::getUrl).toList();
+
+		List<EdgeConfigCheck> checks = frontcacheService.checkConfigFile(scope, edges, configFile, pluginId, fileName, content);
+		auditContent(request, content);
+		for (EdgeConfigCheck check : checks)
+			ConsoleAuditor.edgeOutcome(request, check.edge(), null != check.refusal() ? ConsoleAuditor.REFUSED
+					: check.valid() ? ConsoleAuditor.OK : "invalid");
+		return checks;
+	}
+
+	/**
 	 * What the audit keeps of a save: the file's SHA-256 and size before (as the editor saw it) and after - <b>never
 	 * the content</b>, which may hold an internal hostname - and what each edge answered.
 	 */
@@ -250,12 +290,7 @@ public class ConfigFileController {
 
 		if (null != baseHash && !baseHash.isBlank())
 			ConsoleAuditor.note(request, "sha256-before", baseHash.trim());
-		if (null != content)
-		{
-			byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
-			ConsoleAuditor.note(request, "sha256", sha256(bytes));
-			ConsoleAuditor.note(request, "size", bytes.length);
-		}
+		auditContent(request, content);
 		for (Map.Entry<String, SetConfigActionResponse> result : results.entrySet())
 		{
 			SetConfigActionResponse answer = result.getValue();
@@ -263,6 +298,14 @@ public class ConfigFileController {
 					: answer.isApplied() ? ConsoleAuditor.OK : "written";
 			ConsoleAuditor.edgeOutcome(request, String.valueOf(result.getKey()), outcome);
 		}
+	}
+
+	private static void auditContent(HttpServletRequest request, String content) {
+		if (null == content)
+			return;
+		byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+		ConsoleAuditor.note(request, "sha256", sha256(bytes));
+		ConsoleAuditor.note(request, "size", bytes.length);
 	}
 
 	private static String sha256(byte[] bytes) {

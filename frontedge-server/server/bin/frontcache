@@ -14,6 +14,7 @@
 # is at https://github.com/eternita/edge-examples/tree/main/front-door.
 #
 # With an argument it runs a command instead of the server, and starts nothing:
+#   frontcache validate-config ...  a config file, or a whole conf/, checked before it is installed
 #   frontcache guard-replay ...     a rules file tried on recorded requests
 #   frontcache guard-suggest ...    a rate limit sized from them
 #   frontcache help

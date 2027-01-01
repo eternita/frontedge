@@ -87,8 +87,9 @@ How a person sets it up: [the MCP server](https://raw.githubusercontent.com/eter
 3. **A new rule that refuses or holds goes in with `| dry-run`** (`reject`, `redirect`, `challenge`, `delay:`,
    `pace:`), is reloaded, and is read in the logs (the failed-requests log's `dry-run` lines, the request log's guard
    column, `get-guard-rules` hits) before anyone enforces it - dropping `| dry-run` is a second change, with a second
-   yes. Write with `set-config` and its `baseHash` ([actions.md](actions.md#set-config)), so a change made on the node
-   since you read the file is never overwritten.
+   yes. **Never a `set-config` without `validate-config` before it** (2.18.0, [actions.md](actions.md#validate-config)):
+   show the person its `warnings` and `notChecked` with the diff. Write with `set-config` and its `baseHash`
+   ([actions.md](actions.md#set-config)), so a change made on the node since you read the file is never overwritten.
 4. **A ping is never an answer.** A node answers an action it does not know with a ping, which parses as `OK` into any
    shape: check `action` before reading anything else. Unknown, unreachable and empty are three different answers;
    report which one each edge gave.
@@ -128,6 +129,9 @@ fc "$e" get-guard-config | jq -j '.guardConfig // ""' > guard-rules.conf.before 
 base=$(shasum -a 256 < guard-rules.conf.before | cut -d' ' -f1)               # sha256sum on Linux
 cp guard-rules.conf.before guard-rules.conf.after                              # edit .after; show the person the diff
 diff -u guard-rules.conf.before guard-rules.conf.after
+curl -sS --max-time 15 -H "Authorization: Bearer $FRONTCACHE_API_KEY" "$e/frontcache-io" \
+  --data-urlencode action=validate-config --data-urlencode file=guard-rules --data-urlencode content@guard-rules.conf.after \
+  | jq '{action, responseStatus, errorDescription, valid, validationErrors, warnings, notChecked}'   # writes nothing; a ping: before 2.18.0
 curl -sS --max-time 15 -H "Authorization: Bearer $FRONTCACHE_API_KEY" "$e/frontcache-io" \
   --data-urlencode action=set-config --data-urlencode file=guard-rules \
   --data-urlencode baseHash="$base" --data-urlencode content@guard-rules.conf.after \

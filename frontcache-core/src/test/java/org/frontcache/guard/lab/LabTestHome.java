@@ -35,16 +35,16 @@ import org.frontcache.guard.ratelimit.GuardRateLimiterRegistry;
 import org.junit.rules.TemporaryFolder;
 
 /**
- * A home for the lab's tests, and the process-wide state a command would leave behind put back: the command has a JVM of
+ * A home for the lab's tests and the config check's, and the process-wide state a command would leave behind put back: the command has a JVM of
  * its own, its tests share one.
  */
-final class LabTestHome extends TemporaryFolder {
+public final class LabTestHome extends TemporaryFolder {
 
 	static final String CHROME = "t13d1516h2_8daaf6152771_02713d6af862";
 
 	private final Map<String, String> previous = new HashMap<>();
 	private String previousHome;
-	File home;
+	public File home;
 
 	@Override
 	protected void before() throws Throwable {
@@ -85,12 +85,12 @@ final class LabTestHome extends TemporaryFolder {
 		super.after();
 	}
 
-	void set(String property, String value) {
+	public void set(String property, String value) {
 		previous.putIfAbsent(property, FCConfig.getProperty(property, ""));
 		FCConfig.setProperty(property, value);
 	}
 
-	File conf(String name, String content) throws IOException {
+	public File conf(String name, String content) throws IOException {
 		return write(new File(home, "conf/" + name), content);
 	}
 

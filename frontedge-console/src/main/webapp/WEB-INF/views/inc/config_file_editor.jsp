@@ -158,12 +158,20 @@
               <button type="submit" class="btn btn-warning btn-sm fc-config-save-all">
                 Save to all <c:out value="${fn:length(configEdges)}"/> nodes
               </button>
+              <%-- as of 2.18.0: would the node accept this text, without writing it --%>
+              <button type="button" class="btn btn-default btn-sm fc-config-check">Check</button>
+              <c:if test="${fn:length(configEdges) > 1}">
+                <button type="button" class="btn btn-default btn-sm fc-config-check-all">
+                  Check on all <c:out value="${fn:length(configEdges)}"/> nodes
+                </button>
+              </c:if>
               <button type="button" class="btn btn-default btn-sm fc-config-cancel">Cancel</button>
               <span class="fc-config-hint">
                 editing <code>conf/<c:out value="${configFileName}"/></code> on
                 <code><c:out value="${edge.url}"/></code>
               </span>
             </div>
+            <div class="fc-config-results fc-config-checks" role="status" style="margin-top: 10px;"></div>
           </c:if>
         </form>
       </c:if>

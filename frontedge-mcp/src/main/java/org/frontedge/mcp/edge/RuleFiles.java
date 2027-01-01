@@ -28,6 +28,7 @@ import org.frontcache.io.ConfigFileStore;
 import org.frontcache.io.ConfigRedaction;
 import org.frontcache.io.ConfigWriteAction;
 import org.frontcache.io.FrontcacheAction;
+import org.frontcache.io.ValidateConfigActionResponse;
 import org.frontcache.license.BuildInfo;
 import org.frontedge.mcp.config.ConfigChange;
 import org.frontedge.mcp.config.ConfigCheck;
@@ -134,17 +135,28 @@ final class RuleFiles {
 	}
 
 	/**
-	 * The check with no node, or with what one node declares.
+	 * The edge's own check when it has one; this server's when no edge is named, or the edge cannot say. {@code checkedBy}
+	 * tells which, and a check that fell back says why: {@code ok} from here is not {@code ok} from the node.
 	 *
 	 * @param edge the edge the file is meant for, or null
 	 */
 	static Map<String, Object> check(ConfigFile file, String content, Edge edge, Fleet fleet) {
 		Map<String, Object> result = new LinkedHashMap<>();
-		// what its bots.conf declares is the one thing a check can learn from it
+		Fleet.Asked node = null == edge ? null : fleet.ask(edge, (each, facts) -> checkedByNode(each, file,
+				ConfigFileStore.normalize(content)));
+		if (null != node && null != node.call().answer()) {
+			verdict(JSON.convertValue(node.call().answer(), ValidateConfigActionResponse.class)).fields()
+					.forEachRemaining(field -> result.put(field.getKey(), field.getValue()));
+			result.put("edge", edge.label());
+			return result;
+		}
+
+		// what its bots.conf declares is the one thing a check here can learn from it
 		Fleet.Asked asked = null == edge ? null : fleet.ask(edge, (each, facts) -> read(each, Read.BOTS));
 		ConfigCheck check = ConfigCheck.of(file, content, null == asked ? null : types(asked.call()));
 		result.put("ok", check.errors().isEmpty());
 		result.put("errors", messages(check.errors()));
+		result.put("warnings", messages(check.warnings()));
 		List<String> notChecked = new ArrayList<>(check.notChecked());
 		if (ConfigRedaction.holdsMarker(content))
 			notChecked.add("lines holding " + ConfigRedaction.MARKER + ": propose-config tells whether they are the edge's own");
@@ -156,12 +168,53 @@ final class RuleFiles {
 				result.put("edgeRelease", asked.release());
 			if (null == types(asked.call()))
 				notChecked.add("edge " + edge.label() + ", which gave no answer: " + asked.call().detail());
+			else if (Outcome.UNSUPPORTED != node.call().outcome())
+				notChecked.add("edge " + edge.label() + "'s own check: " + node.call().detail());
 			String newer = newer(asked.release());
 			if (null != newer)
 				notChecked.add(newer);
 		}
 		result.put("notChecked", messages(notChecked));
 		return result;
+	}
+
+	/** {@code validate-config}: the node's parser, secrets, lists and plugins, and nothing written there. */
+	private static EdgeCall checkedByNode(Edge edge, ConfigFile file, String content) {
+		String sent = content;
+		Map<String, String> hide = Map.of();
+		if (ConfigRedaction.holdsMarker(content)) {
+			Read read = Read.valueOf(file.name());
+			EdgeCall view = read(edge, read);
+			EdgeCall raw = null == view.answer() ? view : unmasked(edge, read);
+			if (null == raw.answer())
+				return raw;
+			Masked.Lines lines = Masked.Lines.of(ConfigFileStore.normalize(view.answer().path(read.field).asText()),
+					ConfigFileStore.normalize(raw.answer().path(read.field).asText()));
+			sent = null == lines ? null : lines.putBack(content);
+			if (null == sent || ConfigRedaction.holdsMarker(sent))
+				return EdgeCall.notSent("not sent, for its lines holding " + ConfigRedaction.MARKER);
+			hide = lines.toHide();
+		}
+		if (isTooLong(sent))
+			return EdgeCall.notSent(TOO_LONG);
+
+		Map<String, String> hidden = hide;
+		return EdgeCall.send(edge, Map.of("action", FrontcacheAction.VALIDATE_CONFIG, "file", file.getId(), "content", sent))
+				.answering(answer -> withoutSecrets(answer, file, hidden));
+	}
+
+	/** A node's check, as this server words its own. */
+	private static ObjectNode verdict(ValidateConfigActionResponse check) {
+		ObjectNode verdict = JSON.createObjectNode();
+		verdict.put("ok", check.isValid());
+		verdict.set("errors", JSON.valueToTree(messages(check.getValidationErrors())));
+		verdict.set("warnings", JSON.valueToTree(messages(check.getWarnings())));
+		verdict.put("checkedBy", "node");
+		verdict.put("parserRelease", check.getRelease());
+		verdict.set("notChecked", JSON.valueToTree(messages(check.getNotChecked())));
+		if (null != check.getWriteRefusal())
+			verdict.put("writeRefusal", check.getWriteRefusal());
+		return verdict;
 	}
 
 	/**
@@ -238,7 +291,7 @@ final class RuleFiles {
 	private static ObjectNode withoutSecrets(ObjectNode answer, ConfigFile file, Map<String, String> hide) {
 		if (answer.path("currentContent").isTextual())
 			answer.put("currentContent", ConfigRedaction.of(file, answer.get("currentContent").asText()).text());
-		for (String field : List.of("validationErrors", "warnings"))
+		for (String field : List.of("validationErrors", "warnings", "notChecked"))
 			if (answer.path(field) instanceof ArrayNode texts)
 				Masked.replaceIn(texts, hide);
 		return answer;
@@ -288,6 +341,9 @@ final class RuleFiles {
 		VisitorTypes types = ConfigFile.GUARD_RULES == file ? types(read(edge, Read.BOTS)) : null;
 		ConfigCheck check = ConfigCheck.of(file, after, types);
 		List<String> errors = new ArrayList<>(Masked.strayMarkers(after, before));
+		EdgeCall node = errors.isEmpty() ? checkedByNode(edge, file, after) : null;
+		ObjectNode verdict = null == node || null == node.answer() ? null
+				: verdict(JSON.convertValue(node.answer(), ValidateConfigActionResponse.class));
 		errors.addAll(check.errors());
 		// like with like: a line the agent wrote out where it was shown a masked one is not a change of its rule
 		String shown = ConfigRedaction.of(file, after).text();
@@ -305,14 +361,22 @@ final class RuleFiles {
 			answer.set("changed", JSON.valueToTree(change.changed()));
 			answer.put("reordered", change.reordered());
 		}
-		answer.put("ok", errors.isEmpty());
-		answer.set("errors", JSON.valueToTree(messages(errors)));
-		List<String> notChecked = new ArrayList<>(check.notChecked());
-		String newer = newer(facts.release());
-		if (null != newer)
-			notChecked.add(newer);
-		answer.set("notChecked", JSON.valueToTree(messages(notChecked)));
-		answer.put("parserRelease", BuildInfo.current().getVersion());
+		if (null != verdict) {
+			answer.setAll(verdict);
+		} else {
+			answer.put("ok", errors.isEmpty());
+			answer.set("errors", JSON.valueToTree(messages(errors)));
+			answer.set("warnings", JSON.valueToTree(messages(check.warnings())));
+			answer.put("checkedBy", "server");
+			answer.put("parserRelease", BuildInfo.current().getVersion());
+			List<String> notChecked = new ArrayList<>(check.notChecked());
+			if (null != node && Outcome.UNSUPPORTED != node.outcome())
+				notChecked.add("the edge's own check: " + node.detail());
+			String newer = newer(facts.release());
+			if (null != newer)
+				notChecked.add(newer);
+			answer.set("notChecked", JSON.valueToTree(messages(notChecked)));
+		}
 		answer.put("newFile", newFile);
 
 		String diff = UnifiedDiff.of(file.getFileName(), before, shown);

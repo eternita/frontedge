@@ -126,6 +126,21 @@ public class GuardRuleEngine {
 		return new GuardRuleEngine(maxRequestURILength, rules, prepare, challenges);
 	}
 
+	/** One that loads nothing and binds nothing: what {@link GuardRulesCheck} asks where no engine runs. */
+	private GuardRuleEngine(Set<String> redirectHosts) {
+		this.maxRequestURILength = 0;
+		this.replayedRules = null;
+		this.prepare = java.util.function.UnaryOperator.identity();
+		// whether a plugin offers it is not known there, and a rule whose provider is absent challenges nobody
+		this.challenges = provider -> new PluginEndpoints.Challenge(provider, Set.of());
+		this.redirectHostAllowlist = (null != redirectHosts) ? redirectHosts : allowedRedirectHosts();
+	}
+
+	/** @param redirectHosts where a rule may redirect to; null - what this home's properties allow */
+	static GuardRuleEngine forCheck(Set<String> redirectHosts) {
+		return new GuardRuleEngine(redirectHosts);
+	}
+
 	/** @return what the last load skipped or could not read, as it was logged; empty when the whole file loaded */
 	public List<String> getLoadProblems() {
 		return Collections.unmodifiableList(loadProblems);
@@ -160,12 +175,13 @@ public class GuardRuleEngine {
 		this.paceEnabled = GuardPaceRegistry.isEnabled();
 
 		List<GuardRule> loaded = new ArrayList<GuardRule>();
+		java.util.Map<GuardRule, String> stalled = new java.util.LinkedHashMap<GuardRule, String>();
 
 		for (GuardRule builtIn : buildInRules())
 			loaded.add(prepare.apply(builtIn));
 
 		if (null != replayedRules || Boolean.parseBoolean(FCConfig.getProperty("front-cache.guard-rules.enabled", "true")))
-			loaded.addAll(loadConfiguredRules());
+			loaded.addAll(loadConfiguredRules(stalled));
 		else
 			logger.info("Guard rules from " + GUARD_RULES_CONFIG_FILE + " are disabled (front-cache.guard-rules.enabled=false); built-in rules stay active");
 
@@ -176,10 +192,11 @@ public class GuardRuleEngine {
 			logger.info("   " + rule);
 
 		releaseUnusedRateLimitBuckets();
-		warnOnRewrittenLogNames();
-		warnOnMissingExemptions();
-		warnOnRateLimitWithoutTrustedProxies();
-		warnOnUnreadScores();
+		for (String warning : loadWarnings(this.rules, stalled, true))
+			logger.warn(warning);
+		// kept: what an operator wrote is dropped only when it cannot be used
+		for (java.util.Map.Entry<GuardRule, String> each : stalled.entrySet())
+			logger.warn("Guard rule '" + each.getKey().getName() + "': " + each.getValue());
 		reportPages();
 		checkChallengeProviders();
 		checkPluginPredicates();
@@ -188,23 +205,29 @@ public class GuardRuleEngine {
 	}
 
 	/**
-	 * A rule whose name the request log's guard column cannot write as it is ({@link GuardRule#getLogName}). Not
-	 * refused: the name is the rule's identity everywhere else (the console, the failed-requests reason, the events),
-	 * and renaming it renames the metric - so only the column rewrites it, and says so here, once per load.
+	 * What a load says at WARN of rules it keeps - <b>all of it, and nowhere else</b>: {@link #load} logs this list and a
+	 * check of a candidate file ({@link GuardRulesCheck}) returns it, so a warning logged past it is one the operator who
+	 * is writing the file never sees.
+	 *
+	 * @param stalled      rules whose condition did not finish on a probe, each with why - added to
+	 * @param proxiesKnown whether this home's trusted proxies are known here
 	 */
-	private void warnOnRewrittenLogNames()
+	List<String> loadWarnings(List<GuardRule> candidate, java.util.Map<GuardRule, String> stalled, boolean proxiesKnown)
 	{
-		for (GuardRule rule : this.rules)
-			if (rule.isLogNameRewritten())
-				logger.warn("Guard rule '" + rule.getName() + "' is written as '" + rule.getLogName()
-						+ "' in the request log's guard column - a name without white space, '\"', ',' or '\\' reads the same in both");
+		List<String> warnings = new ArrayList<String>();
+		GuardLoadWarnings.rewrittenLogNames(candidate, warnings);
+		missingExemptions(candidate, stalled, warnings);
+		if (proxiesKnown && !ClientIpResolver.getInstance().hasTrustedProxies())
+			GuardLoadWarnings.perClientWithoutTrustedProxies(candidate, warnings);
+		GuardLoadWarnings.unreadScores(candidate, warnings);
+		GuardLoadWarnings.pages(candidate, warnings);
+		return warnings;
 	}
 
 	/**
 	 * The pages the rules answer with (2.17.0, {@link GuardPage}), read as the rules were loaded: one INFO line for each
-	 * page served - its size and placeholders, which says which version of an edited page is live - an ERROR for one
-	 * that cannot be read (the rule still refuses, in text; a load problem, as a skipped line is), a WARN for what a page
-	 * holds that will not work, and for a trap that answers with one.
+	 * page served - its size and placeholders, which says which version of an edited page is live - and an ERROR for one
+	 * that cannot be read (the rule still refuses, in text; a load problem, as a skipped line is).
 	 */
 	private void reportPages()
 	{
@@ -220,31 +243,7 @@ public class GuardRuleEngine {
 					continue;
 				}
 				logger.info("Guard rule '" + rule.getName() + "': page " + page.describeLoaded());
-				for (String warning : page.getWarnings())
-					logger.warn("Guard rule '" + rule.getName() + "': " + warning);
-				if (rule.isTrap())
-					logger.warn("Guard rule '" + rule.getName() + "' is a trap answering with " + page + " - a trap's answer"
-							+ " should look like nothing is there; a page tells the scanner it was caught");
 			}
-	}
-
-	/**
-	 * A score no rule reads (ideas O3): accepted - adding the signals first and watching their hits is how a score is
-	 * built - but said, once per load, since a score nobody reads decides nothing.
-	 */
-	private void warnOnUnreadScores()
-	{
-		Set<String> read = new HashSet<String>();
-		for (GuardRule rule : this.rules)
-			read.addAll(rule.getReadScores());
-		Set<String> warned = new HashSet<String>();
-		for (GuardRule rule : this.rules)
-		{
-			String fed = rule.getAction().getScoreName();
-			if (null != fed && !read.contains(fed) && warned.add(fed))
-				logger.warn("Guard score '" + fed + "' is added to (rule '" + rule.getName() + "') but read by no rule - it"
-						+ " decides nothing until a rule below its signals reads it: score:" + fed + ">=<n>");
-		}
 	}
 
 	/**
@@ -270,46 +269,11 @@ public class GuardRuleEngine {
 	}
 
 	/**
-	 * Rate limiting behind a reverse proxy with no trusted proxies configured keys EVERY request on
-	 * the proxy's own address - which in the documented deployment (TLS terminated upstream,
-	 * proxied to 127.0.0.1) is one address for the whole site, so the first request over the limit
-	 * takes everyone down with it. Warn loudly rather than refuse: the pipeline's stance is that a
-	 * guard misconfiguration must degrade to "Frontcache as usual", not to an outage.
-	 */
-	private void warnOnRateLimitWithoutTrustedProxies()
-	{
-		if (ClientIpResolver.getInstance().hasTrustedProxies())
-			return;
-
-		for (GuardRule rule : this.rules)
-			if (isPerClient(rule))
-			{
-				logger.warn("Guard rule '" + rule.getName() + "' rate-limits per client IP, but "
-						+ ClientIpResolver.TRUSTED_PROXIES_PROPERTY + " is empty, so the limiter keys on the socket"
-						+ " peer and ignores every forwarding header. That is correct only if clients connect to"
-						+ " this node DIRECTLY - behind nginx/a CDN it counts the whole site as one client."
-						+ " Set " + ClientIpResolver.TRUSTED_PROXIES_PROPERTY + " to the proxy's address.");
-				return;
-			}
-	}
-
-	/** @return true for a rule that counts or paces per client address - a {@code rate:} predicate, or {@code pace:} */
-	private static boolean isPerClient(GuardRule rule)
-	{
-		if (GuardAction.Type.PACE == rule.getAction().getType())
-			return true;
-		for (GuardPredicate predicate : rule.getPredicates())
-			if (predicate instanceof RateLimitPredicate)
-				return true;
-		return false;
-	}
-
-	/**
 	 * The two checks that used to be hard-coded in FrontCacheEngine.processRequest. They stay in
 	 * Java - they are structural, cheap, and want no regex - but report through the same rule model
 	 * so logging, hit counters and dashboards are uniform.
 	 */
-	private List<GuardRule> buildInRules()
+	List<GuardRule> buildInRules()
 	{
 		List<GuardRule> builtIns = new ArrayList<GuardRule>(2);
 
@@ -371,37 +335,17 @@ public class GuardRuleEngine {
 	 */
 	public List<String> validate(String content)
 	{
-		List<String> errors = new ArrayList<String>();
+		return check(content).errors();
+	}
 
-		if (null == content)
-			return errors;
+	/** {@link #validate}, with what the load would say at WARN and what could not be known. */
+	public RulesCheck check(String content)
+	{
+		return GuardRulesCheck.onNode(this, content);
+	}
 
-		GuardRuleParser parser = new GuardRuleParser(this.redirectHostAllowlist);
-
-		String[] lines = content.split("\n", -1);
-		for (int i = 0; i < lines.length; i++)
-		{
-			String trimmed = lines[i].trim();
-			if (0 == trimmed.length() || trimmed.startsWith("#"))
-				continue;
-
-			try {
-				GuardRule rule = parser.parse(trimmed);
-				checkNoSelfRedirect(rule);
-				for (String refusal : pluginPredicateRefusals(rule.getPredicates()))
-					errors.add("line " + (i + 1) + ": " + refusal);
-				// a page the node cannot read is refused where an operator is looking - loaded, the rule would answer in
-				// text (GuardPage)
-				rule.loadPages();
-				for (GuardPage page : rule.getPages())
-					if (null != page.getProblem())
-						errors.add("line " + (i + 1) + ": page " + page.getProblem());
-			} catch (GuardConfigException e) {
-				errors.add("line " + (i + 1) + ": " + e.getMessage());
-			}
-		}
-
-		return errors;
+	Set<String> getRedirectHosts() {
+		return redirectHostAllowlist;
 	}
 
 	/**
@@ -441,7 +385,7 @@ public class GuardRuleEngine {
 			}
 	}
 
-	private List<GuardRule> loadConfiguredRules()
+	private List<GuardRule> loadConfiguredRules(java.util.Map<GuardRule, String> stalled)
 	{
 		List<GuardRule> loaded = new ArrayList<GuardRule>();
 
@@ -474,15 +418,23 @@ public class GuardRuleEngine {
 					continue;
 
 				try {
-					GuardRule rule = parser.parse(trimmed);
-					checkNoSelfRedirect(rule);
-					rule = prepare.apply(rule);
+					GuardRule parsed = parser.parse(trimmed);
+					String unprobed = null;
+					try {
+						if (GuardProbe.MAX_STALLED > stalled.size())
+							checkNoSelfRedirect(parsed);
+					} catch (GuardProbeException e) {
+						unprobed = e.getMessage();
+					}
+					GuardRule rule = prepare.apply(parsed);
 					// counters are bound here, not by the parser: validate() and the portal parse a file to check it, and
 					// binding there would rebuild a live bucket the candidate file changes
 					rule.bindCounters();
 					// read here for the same reason: a parse to check a file reads only what it is asked to
 					rule.loadPages();
 					loaded.add(rule);
+					if (null != unprobed)
+						stalled.put(rule, unprobed);
 				} catch (GuardConfigException e) {
 					// one bad line must not cost the whole file
 					logger.error("Skipping guard rule (" + GUARD_RULES_CONFIG_FILE + ":" + lineNumber + "): " + e.getMessage());
@@ -563,7 +515,8 @@ public class GuardRuleEngine {
 	 * to, every visit bounces forever. Best effort - a target carrying ${...} placeholders is
 	 * checked with the placeholders removed. Public for a check of a candidate file where no engine runs.
 	 *
-	 * @throws GuardConfigException when it does
+	 * @throws GuardProbeException  when the condition does not finish on that URL
+	 * @throws GuardConfigException when it does match
 	 */
 	public static void checkNoSelfRedirect(GuardRule rule)
 	{
@@ -584,7 +537,16 @@ public class GuardRuleEngine {
 		if (null == probe)
 			return;
 
-		if (rule.matches(probe))
+		boolean matches;
+		try {
+			matches = rule.matches(probe);
+		} catch (RuntimeException | StackOverflowError e) {
+			String stalled = GuardProbe.stalled(e);
+			if (null == stalled)
+				throw e;
+			throw new GuardProbeException(stalled);
+		}
+		if (matches)
 			throw new GuardConfigException("rule '" + rule.getName() + "' redirects to a URL its own condition matches ("
 					+ target + ") - that is an infinite redirect loop");
 	}
@@ -598,32 +560,39 @@ public class GuardRuleEngine {
 	 * The URL patterns come from web.xml (frontedge-server and the e2e webapps both map the IO
 	 * servlet at /frontcache-io).
 	 */
-	private void warnOnMissingExemptions()
+	private void missingExemptions(List<GuardRule> candidate, java.util.Map<GuardRule, String> stalled, List<String> warnings)
 	{
-		checkReachable("http://127.0.0.1/fc-ping.jsp", "GSLB health check (/fc-ping.jsp)");
-		checkReachable("http://127.0.0.1/frontcache-io?action=ping", "management API (/frontcache-io) used by frontcache-agent, the console and replication");
+		checkReachable("http://127.0.0.1/fc-ping.jsp", "GSLB health check (/fc-ping.jsp)", candidate, stalled, warnings);
+		checkReachable("http://127.0.0.1/frontcache-io?action=ping", "management API (/frontcache-io) used by frontcache-agent, the console and replication", candidate, stalled, warnings);
 		// Both paths, because the servlet answers on both and a rule that blocks only the legacy one
 		// still breaks every console still asking for it.
-		checkReachable("http://127.0.0.1/fc-dashboard.stream", "dashboard stream (/fc-dashboard.stream) read by the console");
-		checkReachable("http://127.0.0.1/hystrix.stream", "dashboard stream on its pre-2.7 path (/hystrix.stream)");
-		checkReachable("http://127.0.0.1/fc-metrics", "Prometheus scrape endpoint (/fc-metrics)");
+		checkReachable("http://127.0.0.1/fc-dashboard.stream", "dashboard stream (/fc-dashboard.stream) read by the console", candidate, stalled, warnings);
+		checkReachable("http://127.0.0.1/hystrix.stream", "dashboard stream on its pre-2.7 path (/hystrix.stream)", candidate, stalled, warnings);
+		checkReachable("http://127.0.0.1/fc-metrics", "Prometheus scrape endpoint (/fc-metrics)", candidate, stalled, warnings);
 	}
 
-	private void checkReachable(String url, String what)
+	private void checkReachable(String url, String what, List<GuardRule> candidate, java.util.Map<GuardRule, String> stalled,
+			List<String> warnings)
 	{
-		RequestContext probe = probeContext(url);
-		if (null == probe)
+		if (GuardProbe.MAX_STALLED <= stalled.size())
 			return;
+		RequestContext probe = probeContext(url);
+		List<GuardRule> probed = candidate;
+		if (!stalled.isEmpty())
+		{
+			probed = new ArrayList<GuardRule>(candidate);
+			probed.removeAll(stalled.keySet());
+		}
 
 		// countHits=false: a startup self-check must not show up as traffic in the hit counters the
 		// console reports
-		GuardOutcome outcome = evaluate(probe, false);
+		GuardOutcome outcome = evaluate(probed, probe, false, stalled);
 		if (outcome.isTerminal())
-			logger.warn("Guard rule '" + outcome.getRule().getName() + "' would " + outcome.getAction()
+			warnings.add("Guard rule '" + outcome.getRule().getName() + "' would " + outcome.getAction()
 					+ " the " + what + " - add an 'allow' rule for it ABOVE that rule in " + GUARD_RULES_CONFIG_FILE);
 		// the slow lane answers nothing, but a held health check or scrape times out all the same
 		for (GuardRule delayed : outcome.getDelayedMatches())
-			logger.warn("Guard rule '" + delayed.getName() + "' would " + delayed.getAction()
+			warnings.add("Guard rule '" + delayed.getName() + "' would " + delayed.getAction()
 					+ " the " + what + " - add an 'allow' rule for it ABOVE that rule in " + GUARD_RULES_CONFIG_FILE);
 	}
 
@@ -692,7 +661,16 @@ public class GuardRuleEngine {
 	 */
 	GuardOutcome evaluate(RequestContext context, boolean countHits)
 	{
-		List<GuardRule> rulesNow = this.rules;
+		return evaluate(this.rules, context, countHits, null);
+	}
+
+	/**
+	 * @param rulesNow the rules to run: the live ones, or - for a load-time probe - the ones a load or a check is about
+	 * @param stalled  where a probe puts a rule whose condition did not finish, and why; null for a request
+	 */
+	private GuardOutcome evaluate(List<GuardRule> rulesNow, RequestContext context, boolean countHits,
+			java.util.Map<GuardRule, String> stalled)
+	{
 		if (rulesNow.isEmpty())
 			return GuardOutcome.CONTINUE;
 
@@ -710,6 +688,14 @@ public class GuardRuleEngine {
 			try {
 				matched = rule.matches(context);
 			} catch (Throwable e) {
+				String why = (null == stalled) ? null : GuardProbe.stalled(e);
+				if (null != why)
+				{
+					stalled.put(rule, why);
+					if (GuardProbe.MAX_STALLED <= stalled.size())
+						return GuardOutcome.CONTINUE;
+					continue;
+				}
 				// fail open: a broken predicate degrades to "Frontcache as usual", never to a 500
 				logger.error("Guard rule '" + rule.getName() + "' failed to evaluate - ignoring it for this request", e);
 				if (countHits)
@@ -911,7 +897,8 @@ public class GuardRuleEngine {
 	private String expandedTarget(GuardRule rule, GuardAction action, RequestContext context)
 	{
 		String expanded = action.resolveTarget(context);
-		String resolvedTarget = sanitizeTarget(rule, expanded);
+		// a probe's host is made up: a warning about it would be noise, and would be remembered in place of a request's
+		String resolvedTarget = sanitizeTarget(rule, expanded, !context.isGuardProbe());
 
 		// sanitizeTarget() refused the target's own host - redirecting there would be an open
 		// redirect, so the rule does not act and the request goes on to cache/origin
@@ -923,7 +910,8 @@ public class GuardRuleEngine {
 		// appear once placeholders are expanded.
 		if (null != resolvedTarget && resolvedTarget.equals(GuardAction.requestURL(context)))
 		{
-			logger.warn("Guard rule '" + rule.getName() + "' resolved to the request's own URL (" + resolvedTarget + ") - skipping it");
+			if (!context.isGuardProbe())
+				logger.warn("Guard rule '" + rule.getName() + "' resolved to the request's own URL (" + resolvedTarget + ") - skipping it");
 			return SKIP_RULE;
 		}
 		return resolvedTarget;
@@ -1103,10 +1091,19 @@ public class GuardRuleEngine {
 	private void reportUnavailable(GuardRule rule, boolean countHits)
 	{
 		if (countHits && rule.firstUnavailableReport())
-			logger.error("Guard rule '" + rule.getName() + "' challenges with '" + rule.getAction().getProvider() + "', which "
-					+ unavailableReason(rule.getAction().getProvider()) + " - the rule acts as "
-					+ ((null != rule.getAction().getOtherwise()) ? "its else action, " + rule.getAction().getOtherwise()
-							: "a dry run (logged, nothing refused)"));
+			logger.error(unavailable(rule));
+	}
+
+	/** What a load says of a challenge rule whose provider is not there - in the log, and to who is checking the file. */
+	static String unavailable(GuardRule rule)
+	{
+		String provider = rule.getAction().getProvider();
+		if (rule.isDryRun())
+			return "Guard rule '" + rule.getName() + "' (dry-run) challenges with '" + provider + "', which "
+					+ unavailableReason(provider);
+		return "Guard rule '" + rule.getName() + "' challenges with '" + provider + "', which " + unavailableReason(provider)
+				+ " - the rule acts as " + ((null != rule.getAction().getOtherwise()) ? "its else action, "
+						+ rule.getAction().getOtherwise() : "a dry run (logged, nothing refused)");
 	}
 
 	private static String unavailableReason(String provider)
@@ -1136,8 +1133,7 @@ public class GuardRuleEngine {
 				logger.info("Guard rule '" + rule.getName() + "' challenges with '" + provider + "', served by plugin '"
 						+ challenge.plugin() + "' at " + PluginEndpoints.PREFIX + challenge.plugin() + "/");
 			else if (rule.isDryRun())
-				logger.warn("Guard rule '" + rule.getName() + "' (dry-run) challenges with '" + provider + "', which "
-						+ unavailableReason(provider));
+				logger.warn(unavailable(rule));
 			else
 				reportUnavailable(rule, true);
 		}
@@ -1194,6 +1190,11 @@ public class GuardRuleEngine {
 	 */
 	String sanitizeTarget(GuardRule rule, String target)
 	{
+		return sanitizeTarget(rule, target, true);
+	}
+
+	private String sanitizeTarget(GuardRule rule, String target, boolean warn)
+	{
 		if (null == target || 0 == target.length())
 			return target;
 
@@ -1203,7 +1204,8 @@ public class GuardRuleEngine {
 			String targetHost = hostOf(target);
 			if (null != targetHost && !allowed.contains(targetHost.toLowerCase()))
 			{
-				warnOnce(rule, targetHost, "redirect target host '" + targetHost + "' is not allowed"
+				if (warn)
+					warnOnce(rule, targetHost, "redirect target host '" + targetHost + "' is not allowed"
 						+ " - skipping the rule for requests that resolve to it");
 				return null;
 			}
@@ -1221,7 +1223,7 @@ public class GuardRuleEngine {
 				query = query.substring(0, fragmentIdx);
 			}
 
-			String sanitizedQuery = sanitizeQuery(rule, query, allowed);
+			String sanitizedQuery = sanitizeQuery(rule, query, allowed, warn);
 			if (sanitizedQuery.equals(query))
 				return target;
 
@@ -1241,7 +1243,7 @@ public class GuardRuleEngine {
 	 * vouch for. Parameters that are not absolute URLs - the overwhelming majority - are passed
 	 * through byte for byte, so a value this method does not understand is never mangled.
 	 */
-	private String sanitizeQuery(GuardRule rule, String query, Set<String> allowed)
+	private String sanitizeQuery(GuardRule rule, String query, Set<String> allowed, boolean warn)
 	{
 		StringBuilder sb = new StringBuilder(query.length());
 		boolean first = true;
@@ -1266,14 +1268,16 @@ public class GuardRuleEngine {
 					String publicDomain = publicDomain();
 					if (null == publicDomain)
 					{
-						warnOnce(rule, embeddedHost, "redirect parameter '" + name + "' points at '" + embeddedHost
+						if (warn)
+							warnOnce(rule, embeddedHost, "redirect parameter '" + name + "' points at '" + embeddedHost
 								+ "', which is not an allowed redirect host, and front-cache.default-domain names no"
 								+ " public host to put there instead - dropping the parameter."
 								+ " See docs/release-notes/2.9.0.md");
 						continue; // drop it
 					}
 
-					warnOnce(rule, embeddedHost, "redirect parameter '" + name + "' points at '" + embeddedHost
+					if (warn)
+						warnOnce(rule, embeddedHost, "redirect parameter '" + name + "' points at '" + embeddedHost
 							+ "', which is not an allowed redirect host - rewriting it onto '" + publicDomain + "'."
 							+ " See docs/release-notes/2.9.0.md");
 

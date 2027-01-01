@@ -63,6 +63,9 @@ if [ "${1:-}" = "--_inner" ]; then
     env -i HOME="$HOME" PATH=/usr/bin:/bin "$launcher" guard-suggest --log "$lab" --match 'uri~^/search' --window 10m \
       > "$lab/suggest.txt" 2> "$lab/err" && grep -q '^suggested | .* | dry-run$' "$lab/suggest.txt" \
       || { echo "INNER-FAIL: guard-suggest on the embedded runtime"; cat "$lab/err" "$lab/suggest.txt"; exit 1; }
+    env -i HOME="$HOME" PATH=/usr/bin:/bin "$launcher" validate-config --file guard-rules "$lab/rules.conf" \
+      > "$lab/check.txt" 2> "$lab/err" && grep -q '^guard-rules.conf: valid, 1 rule$' "$lab/check.txt" \
+      || { echo "INNER-FAIL: validate-config on the embedded runtime"; cat "$lab/err" "$lab/check.txt"; exit 1; }
   fi
 
   # env -i is the crux: no PATH-inherited java, and critically no JAVA_HOME, so if the

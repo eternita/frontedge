@@ -118,9 +118,9 @@ public class ConfigFileValidator {
 	 */
 	private static List<String> validateGuardRules(String content)
 	{
-		FrontCacheEngine engine = FrontCacheEngine.existingInstance();
+		FrontCacheEngine engine = ConfigFileCheck.engine();
 
-		if (null == engine || null == engine.getGuardRuleEngine())
+		if (null == engine)
 			return new ArrayList<String>();
 
 		return engine.getGuardRuleEngine().validate(content);

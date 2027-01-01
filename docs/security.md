@@ -76,10 +76,10 @@ the file holds a plain SHA-256, and the hash of a guessable value is guessable.
 | --- | --- |
 | *(any valid key)* | `ping`, an unknown action, `help`, `get-key-info` |
 | `metrics` | `/fc-metrics` |
-| `read` | `/fc-metrics`; the dashboard stream; every `get-*`, `guard-lookup`, the cache's content, `get-management-keys`; reaching a plugin's action |
+| `read` | `/fc-metrics`; the dashboard stream; every `get-*`, `guard-lookup`, `validate-config` of a rule file, the cache's content, `get-management-keys`; reaching a plugin's action |
 | `invalidate` | `invalidate` with a filter other than `*` |
 | `cache` | `invalidate` (any filter), `purge`, `put-to-cache`, `patch`, `dump-keys`, `backup-index` |
-| `config` | `set-config`, `reload` and every `reload-*` |
+| `config` | `set-config`, `validate-config` of a plugin's file, `reload` and every `reload-*` |
 | `plugins` | a plugin's writes (its `isAuthorizedToWrite`) |
 | `all` | everything the table names - `front-cache.api-key` is `master`, which also reaches an action no row names |
 
@@ -106,6 +106,9 @@ the file holds a plain SHA-256, and the hash of a guessable value is guessable.
   `key`, `password` or `signature`), the password and credential parameters of a redirect or fallback URL, and what
   looks like a secret in a comment. Without the parameter a `read` key reads them as they are. For a secret between two
   Frontcaches use `edge-token`, which is in no rule file.
+- **A `read` key can make the node parse a file it sends** (`validate-config`, 2.18.0) - and so run the regular expressions in
+  it. The node bounds that: one check at a time, half a second for a condition, and no check at all on a node without a key.
+  A rule may name any file under `conf/`; the answer says which of its lines are unusable, never what they hold.
 - **A masked view is never written**: `set-config` refuses any content holding `<fc-redacted>`.
 - **A scope refusal** is `responseStatus=ERROR` with `denied=scope`, `keyName` and `requiredScope`
   (HTTP 200) on `/frontcache-io`, and a **403** on `/fc-metrics` and the stream. A wrong or expired

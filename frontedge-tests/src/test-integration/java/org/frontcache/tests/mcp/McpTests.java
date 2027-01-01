@@ -124,6 +124,12 @@ public class McpTests extends TestsBase {
 			String after = before() + "\n" + RULE + "\n";
 			JsonNode proposed = row(server, "propose-config", Map.of("edge", STANDALONE_LABEL, "file", "guard-rules", "content", after));
 			assertTrue(proposed.toString(), proposed.at("/answer/ok").asBoolean());
+			assertEquals("node", proposed.at("/answer/checkedBy").asText());
+			JsonNode checked = server.call("check-config", Map.of("edge", STANDALONE_LABEL, "file", "guard-rules", "content",
+					after + "bad | uri- | allow\n")).get("structuredContent");
+			assertEquals(checked.toString(), "node", checked.get("checkedBy").asText());
+			assertFalse(checked.get("ok").asBoolean());
+			assertEquals(1, checked.get("errors").size());
 			assertArrayEquals("proposing writes nothing", guardRulesBefore, Files.readAllBytes(guardRules));
 
 			JsonNode written = setGuardRules(server, after, proposed.get("baseHash").asText());

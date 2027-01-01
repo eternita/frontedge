@@ -27,11 +27,16 @@ import java.util.Set;
 
 import org.frontcache.FCConfig;
 import org.frontcache.core.ClientIpResolver;
+import org.frontcache.core.EvidenceCookies;
 import org.frontcache.core.FCHeaders;
 import org.frontcache.core.RequestContext;
+import org.frontcache.core.TlsFingerprint;
+import org.frontcache.guard.CheckedFiles;
 import org.frontcache.guard.GuardConfigException;
 import org.frontcache.guard.GuardPredicate;
-import org.frontcache.guard.GuardPredicateFactory;
+import org.frontcache.guard.RulesCheck;
+import org.frontcache.guard.RulesCheck.Place;
+import org.frontcache.guard.StandInFiles;
 import org.frontcache.plugin.host.CoreEvents;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -293,7 +298,8 @@ public class BotClassifier {
 			logger.info("   " + rule);
 
 		BotClassifier classifier = new BotClassifier(loaded, keywords, visitorTypes);
-		classifier.warnOnClientIpWithoutTrustedProxies();
+		for (String warning : clientIpWithoutTrustedProxies(loaded))
+			logger.warn(warning);
 		classifier.checkPluginPredicates();
 		return classifier;
 	}
@@ -329,7 +335,7 @@ public class BotClassifier {
 			close(is);
 		}
 
-		VisitorTypes visitorTypes = declarations(lines, null);
+		VisitorTypes visitorTypes = declarations(lines, null, null);
 
 		try {
 			int lineNumber = 0;
@@ -375,9 +381,10 @@ public class BotClassifier {
 	/**
 	 * The first pass: every {@code @type} line, each bad one refused alone.
 	 *
-	 * @param errors where a validator collects {@code "line N: ..."}; null to log instead, as the loader does
+	 * @param errors   where a validator collects {@code "line N: ..."}; null to log instead, as the loader does
+	 * @param warnings where it collects what the loader logs at WARN, in the same words
 	 */
-	private static VisitorTypes declarations(List<String> lines, List<String> errors)
+	private static VisitorTypes declarations(List<String> lines, List<String> errors, List<String> warnings)
 	{
 		VisitorTypes.Builder builder = VisitorTypes.builder();
 		for (int i = 0; i < lines.size(); i++)
@@ -387,8 +394,13 @@ public class BotClassifier {
 				continue;
 			try {
 				String warning = builder.add(trimmed);
-				if (null != warning && null == errors)
-					logger.warn(BOTS_CONFIG_FILE + ":" + (i + 1) + ": " + warning);
+				if (null == warning)
+					continue;
+				warning = BOTS_CONFIG_FILE + ":" + (i + 1) + ": " + warning;
+				if (null == warnings)
+					logger.warn(warning);
+				else
+					warnings.add(warning);
 			} catch (GuardConfigException e) {
 				if (null == errors)
 					logger.error("Skipping type declaration (" + BOTS_CONFIG_FILE + ":" + (i + 1) + "): " + e.getMessage());
@@ -413,31 +425,93 @@ public class BotClassifier {
 	 */
 	public static List<String> validate(String content)
 	{
+		return check(content, Place.NODE).errors();
+	}
+
+	/**
+	 * {@link #validate}, with what loading the file would say at WARN and what could not be known at {@code place} -
+	 * {@link org.frontcache.guard.GuardRulesCheck}'s twin for this file.
+	 */
+	public static RulesCheck check(String content, Place place)
+	{
 		List<String> errors = new ArrayList<String>();
+		List<String> warnings = new ArrayList<String>();
+		Set<String> notChecked = new LinkedHashSet<String>();
+		List<RulesCheck.Line> parsed = new ArrayList<RulesCheck.Line>();
+		List<BotRule> rules = new ArrayList<BotRule>();
+		CheckedFiles files = new CheckedFiles();
+		StandInFiles standIns = (Place.NOWHERE == place) ? new StandInFiles() : null;
 
-		if (null == content)
-			return errors;
-
-		String[] lines = content.split("\n", -1);
-		VisitorTypes visitorTypes = declarations(Arrays.asList(lines), errors);
+		String[] lines = ((null == content) ? "" : content).split("\n", -1);
+		VisitorTypes visitorTypes = declarations(Arrays.asList(lines), errors, warnings);
 		for (int i = 0; i < lines.length; i++)
 		{
 			String trimmed = lines[i].trim();
-			if (0 == trimmed.length() || trimmed.startsWith("#") || VisitorTypes.isDeclaration(trimmed))
+			if (0 == trimmed.length() || trimmed.startsWith("#"))
 				continue;
+			int number = i + 1;
+			if (VisitorTypes.isDeclaration(trimmed))
+			{
+				if (errors.stream().noneMatch(error -> error.startsWith("line " + number + ": ")))
+					parsed.add(new RulesCheck.Line(number, trimmed, trimmed, meaning(trimmed), null));
+				continue;
+			}
 
+			BotRule rule;
 			try {
-				BotRule rule = BotRuleParser.parse(trimmed, visitorTypes);
-				for (String refusal : org.frontcache.guard.GuardRuleEngine.pluginPredicateRefusals(rule.getPredicates()))
-					errors.add("line " + (i + 1) + ": " + refusal);
+				rule = files.reading(() -> BotRuleParser.parse((null == standIns) ? trimmed : standIns.replaced(trimmed), visitorTypes));
 			} catch (GuardConfigException e) {
-				errors.add("line " + (i + 1) + ": " + e.getMessage());
+				errors.add("line " + number + ": " + ((null == standIns) ? e.getMessage() : standIns.restored(e.getMessage())));
+				continue;
+			}
+			List<String> refusals = (Place.NODE == place)
+					? org.frontcache.guard.GuardRuleEngine.pluginPredicateRefusals(rule.getPredicates()) : List.of();
+			for (String refusal : refusals)
+				errors.add("line " + number + ": " + refusal);
+			if (!refusals.isEmpty())
+				continue;
+			rules.add(rule);
+			parsed.add(new RulesCheck.Line(number, org.frontcache.guard.GuardRuleParser.splitFields(trimmed).get(0).trim(), trimmed,
+					meaning(trimmed), null));
+			for (GuardPredicate predicate : rule.getPredicates())
+			{
+				String written = predicate.describe().replaceFirst("^!\\s*", "");
+				if (null != predicate.pluginPredicate() && Place.NODE != place)
+					notChecked.add("line " + number + ": whether a plugin on the node answers " + written);
+				else if (null != predicate.pluginPredicate() && !org.frontcache.plugin.host.PluginPredicates.isRunning())
+					notChecked.add("line " + number + ": " + written + " - no plugin has started yet");
+				else if (Place.NOWHERE == place && written.startsWith("cookie-hmac:"))
+					notChecked.add("line " + number + ": the node refuses it without " + EvidenceCookies.SECRET_PROPERTY);
+				else if (Place.NOWHERE == place && written.startsWith("header:"))
+					notChecked.add("line " + number + ": the node refuses it if it is the header of " + TlsFingerprint.HEADER_PROPERTY);
 			}
 		}
 
 		// the declarations' pass reported first; file order is the contract (a stable sort keeps a line's own order)
 		errors.sort(java.util.Comparator.comparingInt(e -> Integer.parseInt(e.substring("line ".length(), e.indexOf(':')))));
-		return errors;
+
+		if (Place.NOWHERE == place)
+		{
+			for (String file : standIns.named())
+				notChecked.add("conf/" + file + ": whether the node has it, and what it holds");
+			if (rules.stream().anyMatch(BotClassifier::readsClientIp))
+				notChecked.add("the client-ip: conditions: behind a proxy the node sees the proxy's address, unless "
+						+ ClientIpResolver.TRUSTED_PROXIES_PROPERTY + " names it");
+		}
+		else
+		{
+			warnings.addAll(clientIpWithoutTrustedProxies(rules));
+			warnings.addAll(files.warnings());
+			for (String list : files.lists())
+				notChecked.add("conf/" + list + ": read as it is now - whatever writes it may write it again");
+			if (!Boolean.parseBoolean(FCConfig.getProperty(RULES_ENABLED_PROPERTY, "true")))
+				notChecked.add(RULES_ENABLED_PROPERTY + "=false: the node loads the bare keywords of this file, and none of its rules");
+		}
+		return new RulesCheck(List.copyOf(errors), List.copyOf(warnings), List.copyOf(notChecked), List.copyOf(parsed));
+	}
+
+	private static String meaning(String line) {
+		return line.replaceAll("\\s+", " ");
 	}
 
 	/**
@@ -489,22 +563,27 @@ public class BotClassifier {
 	 * either nothing or everything. Warn rather than refuse: the stance everywhere in this pipeline
 	 * is that a misconfiguration degrades to "Frontcache as usual", never to an outage.
 	 */
-	private void warnOnClientIpWithoutTrustedProxies()
+	private static List<String> clientIpWithoutTrustedProxies(List<BotRule> rules)
 	{
 		if (ClientIpResolver.getInstance().hasTrustedProxies())
-			return;
+			return List.of();
 
 		for (BotRule rule : rules)
-			for (GuardPredicate predicate : rule.getPredicates())
-				if (predicate.describe().contains("client-ip:"))
-				{
-					logger.warn("Bot rule '" + rule.getName() + "' matches on the client IP, but "
-							+ ClientIpResolver.TRUSTED_PROXIES_PROPERTY + " is empty, so only the socket peer is"
-							+ " visible and every forwarding header is ignored. That is correct only if clients"
-							+ " connect to this node DIRECTLY - behind nginx/a CDN the rule sees the proxy's"
-							+ " address for every request. Set " + ClientIpResolver.TRUSTED_PROXIES_PROPERTY + ".");
-					return;
-				}
+			if (readsClientIp(rule))
+				return List.of("Bot rule '" + rule.getName() + "' matches on the client IP, but "
+						+ ClientIpResolver.TRUSTED_PROXIES_PROPERTY + " is empty, so only the socket peer is"
+						+ " visible and every forwarding header is ignored. That is correct only if clients"
+						+ " connect to this node DIRECTLY - behind nginx/a CDN the rule sees the proxy's"
+						+ " address for every request. Set " + ClientIpResolver.TRUSTED_PROXIES_PROPERTY + ".");
+		return List.of();
+	}
+
+	private static boolean readsClientIp(BotRule rule)
+	{
+		for (GuardPredicate predicate : rule.getPredicates())
+			if (predicate.describe().contains("client-ip:"))
+				return true;
+		return false;
 	}
 
 	private static void close(java.io.Closeable closeable)

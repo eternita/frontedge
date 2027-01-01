@@ -1052,6 +1052,18 @@ Size it with `dry-run` first (§6), always.
 
 ## 6. Roll a rule out safely
 
+**Before you reload, ask whether the file loads at all.** A reload skips a line it cannot use, logs it, and runs the rest.
+As of 2.18.0 `validate-config` tells you first - with the line number, and with what the node would only have said in its log
+(a score no rule reads, a rule that would refuse the health check):
+
+```bash
+./bin/frontcache validate-config --file guard-rules new-guard-rules.conf
+```
+
+It starts nothing and changes nothing. Exit 0 is valid, 1 is a refused line, 2 is "not checked". Without a file name it checks
+every config file of the home, and with `--home staged/FRONTCACHE_HOME` a directory you are about to deploy. The console has
+the same check beside Save, and the management API as `action=validate-config`.
+
 **Before it is on any node, try it on the traffic you already had.** As of 2.18.0 `guard-replay` runs a candidate file
 over a node's request log and says, per rule, what it would have done and whom it would newly refuse
 ([guard-replay-howto.md](guard-replay-howto.md)):
